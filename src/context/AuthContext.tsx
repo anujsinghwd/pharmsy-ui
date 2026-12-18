@@ -8,23 +8,31 @@ import {
 } from 'react';
 import {
   apiFetch,
+  AUTH_SUBSCRIPTION_EXPIRED_EVENT,
   AUTH_UNAUTHORIZED_EVENT,
   clearStoredToken,
   getStoredToken,
   setStoredToken,
 } from '../lib/api';
 import type {
+  AccountType,
   AuthResponse,
   AuthStatusResponse,
   AuthUser,
+  PharmacySubscriptionState,
 } from '../types/pharmacy';
 
 interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
+  isSuperAdmin: boolean;
   isLoading: boolean;
   isInitialized: boolean | null;
-  login: (username: string, password: string) => Promise<void>;
+  login: (
+    username: string,
+    password: string,
+    loginAs?: AccountType,
+  ) => Promise<AuthUser>;
   logout: () => Promise<void>;
   refreshSession: () => Promise<void>;
 }
@@ -63,21 +71,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const handleUnauthorized = () => {
       setUser(null);
     };
+    const handleSubscriptionExpired = (event: Event) => {
+      const custom = event as CustomEvent<PharmacySubscriptionState | null>;
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              subscription: custom.detail ?? prev.subscription,
+            }
+          : prev,
+      );
+    };
     window.addEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+    window.addEventListener(
+      AUTH_SUBSCRIPTION_EXPIRED_EVENT,
+      handleSubscriptionExpired,
+    );
     return () => {
       window.removeEventListener(AUTH_UNAUTHORIZED_EVENT, handleUnauthorized);
+      window.removeEventListener(
+        AUTH_SUBSCRIPTION_EXPIRED_EVENT,
+        handleSubscriptionExpired,
+      );
     };
   }, []);
 
-  const login = useCallback(async (username: string, password: string) => {
-    const res = await apiFetch<AuthResponse>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ username, password }),
-    });
-    setStoredToken(res.token);
-    setUser(res.user);
-    setIsInitialized(true);
-  }, []);
+  const login = useCallback(
+    async (username: string, password: string, loginAs?: AccountType) => {
+      const res = await apiFetch<AuthResponse>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          username,
+          password,
+          ...(loginAs ? { loginAs } : {}),
+        }),
+      });
+      setStoredToken(res.token);
+      setUser(res.user);
+      setIsInitialized(true);
+      return res.user;
+    },
+    [],
+  );
 
   const logout = useCallback(async () => {
     try {
@@ -92,17 +127,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const isSuperAdmin = Boolean(
+    user && (user.accountType === 'SUPER_ADMIN' || user.role === 'SUPER_ADMIN'),
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
       isAuthenticated: Boolean(user),
+      isSuperAdmin,
       isLoading,
       isInitialized,
       login,
       logout,
       refreshSession: loadSession,
     }),
-    [user, isLoading, isInitialized, login, logout, loadSession],
+    [user, isSuperAdmin, isLoading, isInitialized, login, logout, loadSession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

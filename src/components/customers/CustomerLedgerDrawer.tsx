@@ -9,6 +9,7 @@ import {
   useServerPagination,
 } from '../../hooks/usePagination';
 import type { CustomerLedgerResponse } from '../../types/pharmacy';
+import { AppLoader } from '../common/AppLoader';
 
 interface CustomerLedgerDrawerProps {
   customerId: string;
@@ -66,8 +67,8 @@ export function CustomerLedgerDrawer({ customerId, onClose }: CustomerLedgerDraw
         </div>
 
         {isLoading || !data ? (
-          <div className="flex-1 p-8 text-center text-sm text-slate-400">
-            Loading customer ledger statement...
+          <div className="flex flex-1 items-center justify-center p-8">
+            <AppLoader label="Loading customer ledger statement..." />
           </div>
         ) : (
           <div className="flex-1 overflow-y-auto p-6 space-y-5">

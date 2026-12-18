@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { ApiError, apiFetch } from '../../lib/api';
 import { formatShortDate } from '../../lib/format';
 import { PaginationControls } from '../common/PaginationControls';
+import { AppLoader } from '../common/AppLoader';
 import {
   toPaginationControlsProps,
   useServerPagination,
@@ -314,9 +315,9 @@ export function EmployeeManagementPanel() {
         <div className="overflow-x-auto">
           <div className="md:hidden divide-y divide-slate-100">
             {isLoading ? (
-              <p className="px-3 py-6 text-center text-xs text-slate-400">
-                Loading staff accounts...
-              </p>
+              <div className="flex justify-center px-3 py-6">
+                <AppLoader label="Loading staff accounts..." />
+              </div>
             ) : users.length === 0 ? (
               <p className="px-3 py-6 text-center text-xs text-slate-400">
                 No staff accounts found.
@@ -477,8 +478,8 @@ export function EmployeeManagementPanel() {
           <tbody className="divide-y divide-slate-100">
             {isLoading ? (
               <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-slate-400">
-                  Loading staff accounts...
+                <td colSpan={6} className="px-3 py-6 text-center">
+                  <AppLoader label="Loading staff accounts..." />
                 </td>
               </tr>
             ) : users.length === 0 ? (

@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { ApiError, apiFetch } from '../../lib/api';
 import { formatINR, formatShortDate } from '../../lib/format';
 import type { OpenInvoiceOption, PaymentRecord } from '../../types/pharmacy';
+import { AppLoader } from '../common/AppLoader';
 
 interface AllocatePaymentModalProps {
   payment: PaymentRecord;
@@ -95,9 +96,9 @@ export function AllocatePaymentModal({
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           {isLoading ? (
-            <p className="py-6 text-center text-xs text-slate-400">
-              Loading open invoices...
-            </p>
+            <div className="flex justify-center py-6">
+              <AppLoader label="Loading open invoices..." />
+            </div>
           ) : openInvoices.length === 0 ? (
             <p className="py-6 text-center text-xs text-slate-400">
               No open unpaid/partial invoices found for this party.

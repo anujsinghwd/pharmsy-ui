@@ -12,6 +12,8 @@ import {
   Truck,
   IndianRupee,
   BarChart3,
+  Clock,
+  FileCheck2,
   Settings,
   Cross,
   LogOut,
@@ -33,6 +35,7 @@ const navItems = [
   { to: '/suppliers', label: 'Suppliers', icon: Truck },
   { to: '/payments', label: 'Payments & Cash', icon: IndianRupee },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
+  { to: '/documents', label: 'Documents', icon: FileCheck2 },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -45,6 +48,16 @@ export function Layout() {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
+
+  const sub = user?.subscription;
+  const showDesktopSubscriptionBanner = Boolean(
+    !bannerDismissed &&
+      sub &&
+      !sub.isExpired &&
+      (sub.isExpiringSoon || sub.effectiveStatus === 'TRIAL') &&
+      sub.message,
+  );
 
   const isDrawerRouteActive = !mobileBottomRoutes.some((route) =>
     route === '/' ? location.pathname === '/' : location.pathname.startsWith(route),
@@ -281,6 +294,23 @@ export function Layout() {
             </NavLink>
           </div>
         </header>
+
+        {showDesktopSubscriptionBanner && sub?.message && (
+          <div className="hidden lg:flex shrink-0 items-center justify-between gap-3 border-b border-amber-200/80 bg-amber-50/90 px-5 py-1 text-[11px] text-amber-900 print:hidden">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Clock className="h-3 w-3 shrink-0 text-amber-700" />
+              <span className="truncate font-medium">{sub.message}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBannerDismissed(true)}
+              aria-label="Dismiss subscription notice"
+              className="shrink-0 rounded p-0.5 text-amber-700 hover:bg-amber-100 hover:text-amber-900"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        )}
 
         <main className="flex-1 min-h-0 flex flex-col p-3 sm:p-4 overflow-y-auto lg:overflow-hidden print:block print:p-0 print:overflow-visible">
           <Outlet />

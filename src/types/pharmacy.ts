@@ -1,4 +1,34 @@
 export type UserRole = 'OWNER' | 'PHARMACIST' | 'BILLING_OPERATOR' | 'STOCK_MANAGER';
+export type AccountType = 'PHARMACY_USER' | 'SUPER_ADMIN';
+
+export type SubscriptionPlan =
+  | 'TRIAL'
+  | 'MONTHLY'
+  | 'QUARTERLY'
+  | 'YEARLY'
+  | 'ENTERPRISE';
+
+export type SubscriptionStatus = 'TRIAL' | 'ACTIVE' | 'EXPIRED' | 'SUSPENDED';
+
+export type EffectiveSubscriptionStatus =
+  | 'TRIAL'
+  | 'ACTIVE'
+  | 'EXPIRING_SOON'
+  | 'EXPIRED'
+  | 'SUSPENDED';
+
+export interface PharmacySubscriptionState {
+  plan: SubscriptionPlan;
+  storedStatus: SubscriptionStatus;
+  effectiveStatus: EffectiveSubscriptionStatus;
+  startsAt: string;
+  endsAt: string | null;
+  daysRemaining: number | null;
+  isExpired: boolean;
+  isExpiringSoon: boolean;
+  notes: string | null;
+  message: string | null;
+}
 
 export interface PaginationMeta {
   total: number;
@@ -13,12 +43,15 @@ export interface PaginatedResponse<T> extends PaginationMeta {
 
 export interface AuthUser {
   id: string;
-  pharmacyId: string;
+  accountType?: AccountType;
+  pharmacyId: string | null;
   pharmacyName?: string;
   fullName: string;
   username: string;
-  role: UserRole;
+  email?: string | null;
+  role: UserRole | 'SUPER_ADMIN';
   lastLoginAt?: string | null;
+  subscription?: PharmacySubscriptionState | null;
 }
 
 export interface AuthResponse {
@@ -30,6 +63,7 @@ export interface AuthResponse {
 export interface AuthStatusResponse {
   initialized: boolean;
   tenantCount?: number;
+  csrfToken?: string;
 }
 
 export interface PharmacyProfile {
@@ -742,4 +776,183 @@ export interface InventoryAlertsResponse {
   lowStockMedicines: InventoryLowStockItem[];
   nearExpiryBatches: InventoryAlertBatch[];
   expiredBatches: InventoryAlertBatch[];
+}
+
+export type IntegrationProvider = 'CLOUDINARY';
+
+export interface CloudinaryIntegrationConfig {
+  provider: IntegrationProvider;
+  isConfigured: boolean;
+  isEnabled: boolean;
+  cloudName: string | null;
+  folder: string | null;
+  uploadPreset: string | null;
+  apiKeyMasked: string | null;
+  hasApiSecret: boolean;
+  lastTestedAt: string | null;
+  lastTestStatus: 'CONNECTED' | 'FAILED' | null;
+  lastTestMessage: string | null;
+  updatedAt: string | null;
+  configuredBy: {
+    id: string;
+    fullName: string;
+    username: string;
+  } | null;
+}
+
+export interface IntegrationsSummaryResponse {
+  cloudinary: CloudinaryIntegrationConfig;
+}
+
+export interface CloudinaryTestResult {
+  ok: boolean;
+  status: 'CONNECTED' | 'FAILED';
+  message: string;
+  cloudName: string;
+  testedAt: string;
+}
+
+export type DocumentCategory =
+  | 'DRUG_LICENSE_20'
+  | 'DRUG_LICENSE_21'
+  | 'PHARMACIST_REGISTRATION'
+  | 'GST_CERTIFICATE'
+  | 'SHOP_ESTABLISHMENT'
+  | 'FSSAI_LICENSE'
+  | 'TRADE_LICENSE'
+  | 'FIRE_NOC'
+  | 'BMW_AUTHORIZATION'
+  | 'LEASE_AGREEMENT'
+  | 'INSURANCE_POLICY'
+  | 'NARCOTIC_PERMIT'
+  | 'PAN_TAN'
+  | 'OTHER';
+
+export type DocumentExpiryStatus = 'EXPIRED' | 'EXPIRING_SOON' | 'VALID' | 'NO_EXPIRY';
+
+export interface BusinessDocument {
+  id: string;
+  title: string;
+  category: DocumentCategory;
+  documentNumber: string | null;
+  issuingAuthority: string | null;
+  holderName: string | null;
+  issueDate: string | null;
+  expiryDate: string | null;
+  reminderDays: number;
+  notes: string | null;
+  fileName: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  cloudinaryPublicId: string;
+  cloudinaryUrl: string;
+  cloudinaryResourceType: string;
+  cloudinaryFormat: string | null;
+  expiryStatus: DocumentExpiryStatus;
+  daysRemaining: number | null;
+  uploadedBy: {
+    id: string;
+    fullName: string;
+    username: string;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BusinessDocumentsSummary {
+  total: number;
+  expired: number;
+  expiringSoon: number;
+  valid: number;
+  noExpiry: number;
+}
+
+export interface BusinessDocumentsResponse extends PaginatedResponse<BusinessDocument> {
+  summary: BusinessDocumentsSummary;
+}
+
+export interface DocumentExpiryAlertsResponse {
+  counts: {
+    expired: number;
+    expiringSoon: number;
+    total: number;
+  };
+  expiredDocuments: BusinessDocument[];
+  expiringSoonDocuments: BusinessDocument[];
+}
+
+export interface SuperAdminOwnerUser {
+  id: string;
+  fullName: string;
+  username: string;
+  phone: string | null;
+  role: UserRole;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface SuperAdminPharmacyItem {
+  id: string;
+  name: string;
+  address: string;
+  city: string | null;
+  state: string | null;
+  pincode: string | null;
+  phone: string;
+  email: string | null;
+  gstin: string | null;
+  dlNumber: string | null;
+  invoicePrefix: string;
+  nearExpiryDays: number;
+  defaultLowStockQty: number;
+  invoiceFooterNote: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  subscription: PharmacySubscriptionState;
+  owners: SuperAdminOwnerUser[];
+  counts: {
+    users: number;
+    medicines: number;
+    sales: number;
+    businessDocuments: number;
+  };
+}
+
+export interface SuperAdminPharmaciesSummary {
+  totalPharmacies: number;
+  activePharmacies: number;
+  inactivePharmacies: number;
+  trialSubscriptions: number;
+  activeSubscriptions: number;
+  expiringSoonSubscriptions: number;
+  expiredSubscriptions: number;
+  suspendedSubscriptions: number;
+  totalOwners: number;
+}
+
+export interface SuperAdminPharmaciesResponse
+  extends PaginatedResponse<SuperAdminPharmacyItem> {
+  summary: SuperAdminPharmaciesSummary;
+}
+
+export interface SuperAdminAuditLogItem {
+  id: string;
+  entityType: string;
+  entityId: string;
+  action: string;
+  reason: string | null;
+  oldValues: unknown;
+  newValues: unknown;
+  createdAt: string;
+  superAdmin: {
+    id: string;
+    fullName: string;
+    username: string;
+  };
+  pharmacy: {
+    id: string;
+    name: string;
+  } | null;
 }

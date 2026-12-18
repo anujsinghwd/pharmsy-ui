@@ -7,6 +7,7 @@ import { formatINR } from '../lib/format';
 import { SupplierFormModal } from '../components/suppliers/SupplierFormModal';
 import { SupplierLedgerDrawer } from '../components/suppliers/SupplierLedgerDrawer';
 import { PaginationControls } from '../components/common/PaginationControls';
+import { AppLoader } from '../components/common/AppLoader';
 import {
   toPaginationControlsProps,
   useServerPagination,
@@ -129,9 +130,9 @@ export function SuppliersPage() {
         <div className="overflow-auto lg:flex-1 lg:min-h-0">
           <div className="md:hidden divide-y divide-slate-100">
             {isLoading ? (
-              <p className="px-3 py-6 text-center text-xs text-slate-400">
-                Loading suppliers...
-              </p>
+              <div className="flex justify-center px-3 py-6">
+                <AppLoader label="Loading suppliers..." />
+              </div>
             ) : suppliers.length === 0 ? (
               <p className="px-3 py-6 text-center text-xs text-slate-400">
                 No suppliers found.
@@ -238,8 +239,8 @@ export function SuppliersPage() {
           <tbody className="divide-y divide-slate-100">
             {isLoading ? (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-slate-400">
-                  Loading suppliers...
+                <td colSpan={7} className="px-3 py-6 text-center">
+                  <AppLoader label="Loading suppliers..." />
                 </td>
               </tr>
             ) : suppliers.length === 0 ? (

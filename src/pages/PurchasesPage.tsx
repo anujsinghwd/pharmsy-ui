@@ -16,6 +16,7 @@ import { PurchaseFormModal } from '../components/purchases/PurchaseFormModal';
 import { PurchaseDetailDrawer } from '../components/purchases/PurchaseDetailDrawer';
 import { PurchaseReturnModal } from '../components/purchases/PurchaseReturnModal';
 import { PaginationControls } from '../components/common/PaginationControls';
+import { AppLoader } from '../components/common/AppLoader';
 import {
   toPaginationControlsProps,
   useServerPagination,
@@ -183,9 +184,9 @@ export function PurchasesPage() {
             <div className="overflow-auto lg:flex-1 lg:min-h-0">
               <div className="md:hidden divide-y divide-slate-100">
                 {isLoading ? (
-                  <p className="px-3 py-6 text-center text-xs text-slate-400">
-                    Loading purchase invoices...
-                  </p>
+                  <div className="flex justify-center px-3 py-6">
+                    <AppLoader label="Loading purchase invoices..." />
+                  </div>
                 ) : purchases.length === 0 ? (
                   <p className="px-3 py-6 text-center text-xs text-slate-400">
                     No purchase invoices found.
@@ -287,8 +288,8 @@ export function PurchasesPage() {
               <tbody className="divide-y divide-slate-100">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={8} className="px-3 py-6 text-center text-slate-400">
-                      Loading purchase invoices...
+                    <td colSpan={8} className="px-3 py-6 text-center">
+                      <AppLoader label="Loading purchase invoices..." />
                     </td>
                   </tr>
                 ) : purchases.length === 0 ? (
@@ -415,9 +416,9 @@ export function PurchasesPage() {
             <div className="overflow-auto lg:flex-1 lg:min-h-0">
               <div className="md:hidden divide-y divide-slate-100">
                 {loadingReturns ? (
-                  <p className="px-3 py-6 text-center text-xs text-slate-400">
-                    Loading purchase returns...
-                  </p>
+                  <div className="flex justify-center px-3 py-6">
+                    <AppLoader label="Loading purchase returns..." />
+                  </div>
                 ) : purchaseReturns.length === 0 ? (
                   <p className="px-3 py-6 text-center text-xs text-slate-400">
                     No purchase returns recorded yet.
@@ -475,8 +476,8 @@ export function PurchasesPage() {
               <tbody className="divide-y divide-slate-100">
                 {loadingReturns ? (
                   <tr>
-                    <td colSpan={6} className="px-3 py-6 text-center text-slate-400">
-                      Loading purchase returns...
+                    <td colSpan={6} className="px-3 py-6 text-center">
+                      <AppLoader label="Loading purchase returns..." />
                     </td>
                   </tr>
                 ) : purchaseReturns.length === 0 ? (

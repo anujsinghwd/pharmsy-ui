@@ -3,6 +3,7 @@ import { Edit3, Power, X } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { formatINR, formatShortDate } from '../../lib/format';
 import type { Medicine } from '../../types/pharmacy';
+import { AppLoader } from '../common/AppLoader';
 
 interface MedicineDetailDrawerProps {
   medicineId: string;
@@ -50,8 +51,8 @@ export function MedicineDetailDrawer({
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {isLoading || !med ? (
-            <div className="py-12 text-center text-sm text-slate-400">
-              Loading medicine details...
+            <div className="flex justify-center py-12">
+              <AppLoader label="Loading medicine details..." />
             </div>
           ) : (
             <>

@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Bell,
   Clock,
+  FileCheck2,
   PackageX,
   RefreshCw,
   X,
@@ -12,9 +13,13 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { apiFetch } from '../../lib/api';
 import { formatShortDate, formatUnitStock } from '../../lib/format';
-import type { InventoryAlertsResponse } from '../../types/pharmacy';
+import { getExpiryBadgeProps } from '../documents/documentConstants';
+import type {
+  DocumentExpiryAlertsResponse,
+  InventoryAlertsResponse,
+} from '../../types/pharmacy';
 
-type AlertTab = 'low-stock' | 'near-expiry' | 'expired';
+type AlertTab = 'low-stock' | 'near-expiry' | 'expired' | 'documents';
 
 export function HeaderAlertsButton() {
   const { user } = useAuth();
@@ -26,6 +31,14 @@ export function HeaderAlertsButton() {
   const { data, isFetching, refetch } = useQuery({
     queryKey: ['inventory-alerts', user?.pharmacyId],
     queryFn: () => apiFetch<InventoryAlertsResponse>('/inventory/alerts'),
+    enabled: Boolean(user?.pharmacyId),
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
+
+  const docAlertsQuery = useQuery({
+    queryKey: ['document-alerts', user?.pharmacyId],
+    queryFn: () => apiFetch<DocumentExpiryAlertsResponse>('/documents/alerts'),
     enabled: Boolean(user?.pharmacyId),
     refetchInterval: 60_000,
     refetchOnWindowFocus: true,
@@ -56,17 +69,24 @@ export function HeaderAlertsButton() {
   }, [open]);
 
   function handleToggle() {
-    if (!open && data) {
-      if (data.counts.expired > 0) setActiveTab('expired');
-      else if (data.counts.nearExpiry > 0) setActiveTab('near-expiry');
+    if (!open && (data || docAlertsQuery.data)) {
+      if ((data?.counts.expired ?? 0) > 0) setActiveTab('expired');
+      else if ((docAlertsQuery.data?.counts.total ?? 0) > 0) setActiveTab('documents');
+      else if ((data?.counts.nearExpiry ?? 0) > 0) setActiveTab('near-expiry');
       else setActiveTab('low-stock');
     }
     setOpen((v) => !v);
   }
 
-  const total = data?.counts.total ?? 0;
-  const hasExpired = (data?.counts.expired ?? 0) > 0;
+  const docsCount = docAlertsQuery.data?.counts.total ?? 0;
+  const total = (data?.counts.total ?? 0) + docsCount;
+  const hasExpired =
+    (data?.counts.expired ?? 0) > 0 || (docAlertsQuery.data?.counts.expired ?? 0) > 0;
   const hasWarnings = total > 0;
+  const docAlertItems = [
+    ...(docAlertsQuery.data?.expiredDocuments ?? []),
+    ...(docAlertsQuery.data?.expiringSoonDocuments ?? []),
+  ];
 
   return (
     <div ref={containerRef} className="relative">
@@ -123,11 +143,18 @@ export function HeaderAlertsButton() {
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => void refetch()}
+                  onClick={() => {
+                    void refetch();
+                    void docAlertsQuery.refetch();
+                  }}
                   title="Refresh alerts"
                   className="rounded-md p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-800"
                 >
-                  <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${
+                      isFetching || docAlertsQuery.isFetching ? 'animate-spin' : ''
+                    }`}
+                  />
                 </button>
                 <button
                   type="button"
@@ -140,11 +167,11 @@ export function HeaderAlertsButton() {
               </div>
             </div>
 
-            <div className="grid shrink-0 grid-cols-3 gap-1 border-b border-slate-200 bg-white p-1.5 text-[11px] font-semibold">
+            <div className="grid shrink-0 grid-cols-4 gap-1 border-b border-slate-200 bg-white p-1.5 text-[11px] font-semibold">
               <button
                 type="button"
                 onClick={() => setActiveTab('low-stock')}
-                className={`flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 transition-colors ${
+                className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 transition-colors ${
                   activeTab === 'low-stock'
                     ? 'bg-sky-100 text-sky-900'
                     : 'text-slate-600 hover:bg-slate-100'
@@ -156,7 +183,7 @@ export function HeaderAlertsButton() {
               <button
                 type="button"
                 onClick={() => setActiveTab('near-expiry')}
-                className={`flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 transition-colors ${
+                className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 transition-colors ${
                   activeTab === 'near-expiry'
                     ? 'bg-amber-100 text-amber-900'
                     : 'text-slate-600 hover:bg-slate-100'
@@ -168,14 +195,26 @@ export function HeaderAlertsButton() {
               <button
                 type="button"
                 onClick={() => setActiveTab('expired')}
-                className={`flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 transition-colors ${
+                className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 transition-colors ${
                   activeTab === 'expired'
                     ? 'bg-rose-100 text-rose-900'
                     : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
                 <PackageX className="h-3 w-3 text-rose-700 shrink-0" />
-                <span className="truncate">Expired ({data?.counts.expired ?? 0})</span>
+                <span className="truncate">Exp ({data?.counts.expired ?? 0})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('documents')}
+                className={`flex items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 transition-colors ${
+                  activeTab === 'documents'
+                    ? 'bg-teal-100 text-teal-900'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <FileCheck2 className="h-3 w-3 text-teal-700 shrink-0" />
+                <span className="truncate">Docs ({docsCount})</span>
               </button>
             </div>
 
@@ -267,28 +306,62 @@ export function HeaderAlertsButton() {
                     </div>
                   ))
                 ))}
+
+              {activeTab === 'documents' &&
+                (docAlertItems.length === 0 ? (
+                  <p className="px-4 py-8 text-center text-xs text-slate-400">
+                    No expired or expiring pharmacy documents.
+                  </p>
+                ) : (
+                  docAlertItems.map((doc) => {
+                    const badge = getExpiryBadgeProps(doc.expiryStatus, doc.daysRemaining);
+                    return (
+                      <div
+                        key={doc.id}
+                        className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs hover:bg-slate-50"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900 truncate">
+                            {doc.title}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {doc.documentNumber ? `#${doc.documentNumber} · ` : ''}
+                            Exp {doc.expiryDate ? formatShortDate(doc.expiryDate) : '—'}
+                          </div>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.badgeClass}`}
+                        >
+                          {badge.label}
+                        </span>
+                      </div>
+                    );
+                  })
+                ))}
             </div>
 
             <div className="flex shrink-0 items-center justify-between border-t border-slate-200 bg-slate-50 px-3.5 py-2 text-[11px]">
               <Link
                 to={
-                  activeTab === 'expired'
-                    ? '/inventory?filter=expired'
-                    : activeTab === 'near-expiry'
-                      ? '/inventory?filter=near-expiry'
-                      : '/inventory?tab=medicines&lowStock=true'
+                  activeTab === 'documents'
+                    ? '/documents'
+                    : activeTab === 'expired'
+                      ? '/inventory?filter=expired'
+                      : activeTab === 'near-expiry'
+                        ? '/inventory?filter=near-expiry'
+                        : '/inventory?tab=medicines&lowStock=true'
                 }
                 onClick={() => setOpen(false)}
                 className="font-semibold text-teal-700 hover:underline"
               >
-                Open in Inventory →
+                {activeTab === 'documents' ? 'Open Documents →' : 'Open in Inventory →'}
               </Link>
               <Link
-                to="/purchases"
+                to={activeTab === 'documents' ? '/settings?tab=integrations' : '/purchases'}
                 onClick={() => setOpen(false)}
                 className="font-medium text-slate-600 hover:text-slate-900"
               >
-                Reorder Stock
+                {activeTab === 'documents' ? 'Cloudinary Settings' : 'Reorder Stock'}
               </Link>
             </div>
           </div>

@@ -12,6 +12,7 @@ import { useAuth } from '../../context/AuthContext';
 import { apiFetch } from '../../lib/api';
 import { downloadExcelCsv } from '../../lib/export';
 import { PaginationControls } from '../common/PaginationControls';
+import { AppLoader } from '../common/AppLoader';
 import {
   toPaginationControlsProps,
   useServerPagination,
@@ -323,9 +324,9 @@ export function AuditHistoryPanel() {
         <div className="overflow-auto lg:flex-1 lg:min-h-0">
           <div className="md:hidden divide-y divide-slate-100">
             {isLoading ? (
-              <p className="px-3 py-6 text-center text-xs text-slate-400">
-                Loading audit logs...
-              </p>
+              <div className="flex justify-center px-3 py-6">
+                <AppLoader label="Loading audit logs..." />
+              </div>
             ) : logs.length === 0 ? (
               <p className="px-3 py-6 text-center text-xs text-slate-400">
                 No matching audit records found.
@@ -442,8 +443,8 @@ export function AuditHistoryPanel() {
           <tbody className="divide-y divide-slate-100">
             {isLoading ? (
               <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-slate-400">
-                  Loading audit logs...
+                <td colSpan={6} className="px-3 py-6 text-center">
+                  <AppLoader label="Loading audit logs..." />
                 </td>
               </tr>
             ) : logs.length === 0 ? (

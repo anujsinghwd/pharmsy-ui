@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, Lock, Wallet } from 'lucide-react';
 import { ApiError, apiFetch } from '../../lib/api';
 import { formatINR, formatShortDate } from '../../lib/format';
 import { PaginationControls } from '../common/PaginationControls';
+import { AppLoader } from '../common/AppLoader';
 import {
   toPaginationControlsProps,
   useServerPagination,
@@ -122,8 +123,8 @@ export function DailyCashPanel() {
       </div>
 
       {isLoading || !summary ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400">
-          Loading daily cash summary...
+        <div className="flex justify-center rounded-xl border border-slate-200 bg-white p-8">
+          <AppLoader label="Loading daily cash summary..." />
         </div>
       ) : (
         <>

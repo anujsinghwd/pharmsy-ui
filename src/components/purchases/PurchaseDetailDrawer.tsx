@@ -3,6 +3,7 @@ import { Download, Edit3, Printer, X } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { formatINR, formatShortDate, formatUnitStock } from '../../lib/format';
 import type { PurchaseInvoice } from '../../types/pharmacy';
+import { AppLoader } from '../common/AppLoader';
 
 interface PurchaseDetailDrawerProps {
   purchaseId: string;
@@ -116,8 +117,8 @@ export function PurchaseDetailDrawer({
         </div>
 
         {isLoading || !purchase ? (
-          <div className="flex-1 p-8 text-center text-sm text-slate-400">
-            Loading purchase record...
+          <div className="flex flex-1 items-center justify-center p-8">
+            <AppLoader label="Loading purchase record..." />
           </div>
         ) : (
           <div className="flex-1 overflow-y-auto p-6 space-y-6">

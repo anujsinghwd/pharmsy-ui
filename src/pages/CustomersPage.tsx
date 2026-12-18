@@ -6,6 +6,7 @@ import { formatINR } from '../lib/format';
 import { CustomerFormModal } from '../components/customers/CustomerFormModal';
 import { CustomerLedgerDrawer } from '../components/customers/CustomerLedgerDrawer';
 import { PaginationControls } from '../components/common/PaginationControls';
+import { AppLoader } from '../components/common/AppLoader';
 import {
   toPaginationControlsProps,
   useServerPagination,
@@ -120,9 +121,9 @@ export function CustomersPage() {
         <div className="overflow-auto lg:flex-1 lg:min-h-0">
           <div className="md:hidden divide-y divide-slate-100">
             {isLoading ? (
-              <p className="px-3 py-6 text-center text-xs text-slate-400">
-                Loading customers...
-              </p>
+              <div className="flex justify-center px-3 py-6">
+                <AppLoader label="Loading customers..." />
+              </div>
             ) : customers.length === 0 ? (
               <p className="px-3 py-6 text-center text-xs text-slate-400">
                 No customers found.
@@ -235,8 +236,8 @@ export function CustomersPage() {
           <tbody className="divide-y divide-slate-100">
             {isLoading ? (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-slate-400">
-                  Loading customers...
+                <td colSpan={7} className="px-3 py-6 text-center">
+                  <AppLoader label="Loading customers..." />
                 </td>
               </tr>
             ) : customers.length === 0 ? (

@@ -1,24 +1,41 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { AppLoader } from './common/AppLoader';
+import { SubscriptionExpiredScreen } from './common/SubscriptionExpiredScreen';
 
-export function ProtectedRoute() {
-  const { isAuthenticated, isLoading, isInitialized } = useAuth();
+interface ProtectedRouteProps {
+  requireSuperAdmin?: boolean;
+}
+
+export function ProtectedRoute({ requireSuperAdmin = false }: ProtectedRouteProps) {
+  const { user, isAuthenticated, isSuperAdmin, isLoading, isInitialized } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
-        Verifying session...
-      </div>
-    );
+    return <AppLoader fullScreen size="sm" label="Verifying session..." />;
   }
 
-  if (isInitialized === false) {
+  if (isInitialized === false && !isAuthenticated) {
     return <Navigate to="/setup" replace />;
   }
 
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  }
+
+  if (requireSuperAdmin) {
+    if (!isSuperAdmin) {
+      return <Navigate to="/" replace />;
+    }
+    return <Outlet />;
+  }
+
+  if (isSuperAdmin) {
+    return <Navigate to="/super-admin" replace />;
+  }
+
+  if (user?.subscription?.isExpired) {
+    return <SubscriptionExpiredScreen />;
   }
 
   return <Outlet />;

@@ -4,6 +4,7 @@ import { Building2, CheckCircle2, Lock, Save } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError, apiFetch } from '../../lib/api';
 import type { PharmacyProfile } from '../../types/pharmacy';
+import { AppLoader } from '../common/AppLoader';
 
 interface ProfileFormState {
   name: string;
@@ -135,7 +136,7 @@ export function PharmacyProfilePanel() {
               </p>
             </div>
           </div>
-          {isLoading && <span className="text-xs text-slate-400">Loading...</span>}
+          {isLoading && <AppLoader inline size="xs" label="Loading..." />}
         </div>
 
         <fieldset disabled={!isOwner || isLoading} className="grid grid-cols-1 gap-3 sm:grid-cols-2">

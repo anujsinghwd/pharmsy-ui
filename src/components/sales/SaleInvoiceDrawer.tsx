@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { apiFetch } from '../../lib/api';
 import { formatINR, formatShortDate } from '../../lib/format';
 import type { PharmacyProfile, SaleInvoice, UserActivityLog } from '../../types/pharmacy';
+import { AppLoader } from '../common/AppLoader';
 
 interface SaleInvoiceDrawerProps {
   saleId: string;
@@ -127,8 +128,8 @@ export function SaleInvoiceDrawer({ saleId, onClose }: SaleInvoiceDrawerProps) {
         </div>
 
         {isLoading || !sale ? (
-          <div className="flex-1 p-8 text-center text-sm text-slate-400">
-            Loading invoice...
+          <div className="flex flex-1 items-center justify-center p-8">
+            <AppLoader label="Loading invoice..." />
           </div>
         ) : (
           <div className="flex-1 overflow-y-auto p-6 space-y-6">

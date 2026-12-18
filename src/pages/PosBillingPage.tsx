@@ -30,6 +30,7 @@ import {
   UnitPillToggle,
 } from '../components/sales/PosControls';
 import { PaginationControls } from '../components/common/PaginationControls';
+import { AppLoader } from '../components/common/AppLoader';
 import {
   toPaginationControlsProps,
   useServerPagination,
@@ -456,9 +457,9 @@ export function PosBillingPage() {
               {!catalogCollapsed && (
                 <div className="mt-2.5 max-h-40 overflow-y-auto divide-y divide-slate-100 rounded-lg border border-slate-100">
                   {loadingMeds ? (
-                    <p className="py-4 text-center text-xs text-slate-400">
-                      Searching medicines...
-                    </p>
+                    <div className="flex justify-center py-4">
+                      <AppLoader size="xs" label="Searching medicines..." />
+                    </div>
                   ) : filteredCatalog.length === 0 ? (
                     <p className="py-4 text-center text-xs text-slate-400">
                       No matching medicines found.
@@ -997,9 +998,9 @@ export function PosBillingPage() {
             <div className="overflow-auto lg:flex-1 lg:min-h-0">
               <div className="md:hidden divide-y divide-slate-100">
                 {loadingSales ? (
-                  <p className="px-3 py-6 text-center text-xs text-slate-400">
-                    Loading sales invoices...
-                  </p>
+                  <div className="flex justify-center px-3 py-6">
+                    <AppLoader label="Loading sales invoices..." />
+                  </div>
                 ) : previousSales.length === 0 ? (
                   <p className="px-3 py-6 text-center text-xs text-slate-400">
                     No sales invoices found.
@@ -1139,8 +1140,8 @@ export function PosBillingPage() {
               <tbody className="divide-y divide-slate-100">
                 {loadingSales ? (
                   <tr>
-                    <td colSpan={8} className="px-3 py-6 text-center text-slate-400">
-                      Loading sales invoices...
+                    <td colSpan={8} className="px-3 py-6 text-center">
+                      <AppLoader label="Loading sales invoices..." />
                     </td>
                   </tr>
                 ) : previousSales.length === 0 ? (
@@ -1299,9 +1300,9 @@ export function PosBillingPage() {
             <div className="overflow-auto lg:flex-1 lg:min-h-0">
               <div className="md:hidden divide-y divide-slate-100">
                 {loadingReturns ? (
-                  <p className="px-3 py-6 text-center text-xs text-slate-400">
-                    Loading sales returns...
-                  </p>
+                  <div className="flex justify-center px-3 py-6">
+                    <AppLoader label="Loading sales returns..." />
+                  </div>
                 ) : salesReturns.length === 0 ? (
                   <p className="px-3 py-6 text-center text-xs text-slate-400">
                     No sales returns recorded yet.
@@ -1373,8 +1374,8 @@ export function PosBillingPage() {
               <tbody className="divide-y divide-slate-100">
                 {loadingReturns ? (
                   <tr>
-                    <td colSpan={7} className="px-3 py-6 text-center text-slate-400">
-                      Loading sales returns...
+                    <td colSpan={7} className="px-3 py-6 text-center">
+                      <AppLoader label="Loading sales returns..." />
                     </td>
                   </tr>
                 ) : salesReturns.length === 0 ? (

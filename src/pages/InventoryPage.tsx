@@ -15,6 +15,7 @@ import { apiFetch } from '../lib/api';
 import { formatINR, formatShortDate, formatUnitStock } from '../lib/format';
 import { StockAdjustmentModal } from '../components/inventory/StockAdjustmentModal';
 import { PaginationControls } from '../components/common/PaginationControls';
+import { AppLoader } from '../components/common/AppLoader';
 import {
   toPaginationControlsProps,
   useServerPagination,
@@ -249,9 +250,9 @@ export function InventoryPage() {
           <div className="overflow-auto lg:flex-1 lg:min-h-0">
             <div className="md:hidden divide-y divide-slate-100">
               {loadingBatches ? (
-                <p className="px-3 py-6 text-center text-xs text-slate-400">
-                  Loading batches...
-                </p>
+                <div className="flex justify-center px-3 py-6">
+                  <AppLoader label="Loading batches..." />
+                </div>
               ) : batches.length === 0 ? (
                 <p className="px-3 py-6 text-center text-xs text-slate-400">
                   No batches match the current filter.
@@ -359,8 +360,8 @@ export function InventoryPage() {
             <tbody className="divide-y divide-slate-100">
               {loadingBatches ? (
                 <tr>
-                  <td colSpan={canAdjust ? 8 : 7} className="px-3 py-6 text-center text-slate-400">
-                    Loading batches...
+                  <td colSpan={canAdjust ? 8 : 7} className="px-3 py-6 text-center">
+                    <AppLoader label="Loading batches..." />
                   </td>
                 </tr>
               ) : batches.length === 0 ? (
@@ -466,9 +467,9 @@ export function InventoryPage() {
           <div className="overflow-auto lg:flex-1 lg:min-h-0">
             <div className="md:hidden divide-y divide-slate-100">
               {loadingMedicines ? (
-                <p className="px-3 py-6 text-center text-xs text-slate-400">
-                  Loading medicine stock...
-                </p>
+                <div className="flex justify-center px-3 py-6">
+                  <AppLoader label="Loading medicine stock..." />
+                </div>
               ) : medicineStock.length === 0 ? (
                 <p className="px-3 py-6 text-center text-xs text-slate-400">
                   No medicines match this filter.
@@ -544,8 +545,8 @@ export function InventoryPage() {
             <tbody className="divide-y divide-slate-100">
               {loadingMedicines ? (
                 <tr>
-                  <td colSpan={7} className="px-3 py-6 text-center text-slate-400">
-                    Loading medicine stock...
+                  <td colSpan={7} className="px-3 py-6 text-center">
+                    <AppLoader label="Loading medicine stock..." />
                   </td>
                 </tr>
               ) : medicineStock.length === 0 ? (
@@ -611,9 +612,9 @@ export function InventoryPage() {
           <div className="overflow-auto lg:flex-1 lg:min-h-0">
             <div className="md:hidden divide-y divide-slate-100">
               {loadingMovements ? (
-                <p className="px-3 py-6 text-center text-xs text-slate-400">
-                  Loading stock movements...
-                </p>
+                <div className="flex justify-center px-3 py-6">
+                  <AppLoader label="Loading stock movements..." />
+                </div>
               ) : movements.length === 0 ? (
                 <p className="px-3 py-6 text-center text-xs text-slate-400">
                   No stock movements recorded yet.
@@ -675,8 +676,8 @@ export function InventoryPage() {
             <tbody className="divide-y divide-slate-100">
               {loadingMovements ? (
                 <tr>
-                  <td colSpan={7} className="px-3 py-6 text-center text-slate-400">
-                    Loading stock movements...
+                  <td colSpan={7} className="px-3 py-6 text-center">
+                    <AppLoader label="Loading stock movements..." />
                   </td>
                 </tr>
               ) : movements.length === 0 ? (

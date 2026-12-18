@@ -8,6 +8,7 @@ import { MedicineFormModal } from '../components/medicines/MedicineFormModal';
 import { MedicineImportModal } from '../components/medicines/MedicineImportModal';
 import { MedicineDetailDrawer } from '../components/medicines/MedicineDetailDrawer';
 import { PaginationControls } from '../components/common/PaginationControls';
+import { AppLoader } from '../components/common/AppLoader';
 import {
   toPaginationControlsProps,
   useServerPagination,
@@ -145,9 +146,9 @@ export function MedicinesPage() {
         <div className="overflow-auto lg:flex-1 lg:min-h-0">
           <div className="md:hidden divide-y divide-slate-100">
             {isLoading ? (
-              <p className="px-3 py-6 text-center text-xs text-slate-400">
-                Loading medicines...
-              </p>
+              <div className="flex justify-center px-3 py-6">
+                <AppLoader label="Loading medicines..." />
+              </div>
             ) : medicines.length === 0 ? (
               <p className="px-3 py-6 text-center text-xs text-slate-400">
                 No medicines match your search.
@@ -256,8 +257,8 @@ export function MedicinesPage() {
           <tbody className="divide-y divide-slate-100">
             {isLoading ? (
               <tr>
-                <td colSpan={8} className="px-3 py-6 text-center text-slate-400">
-                  Loading medicines...
+                <td colSpan={8} className="px-3 py-6 text-center">
+                  <AppLoader label="Loading medicines..." />
                 </td>
               </tr>
             ) : medicines.length === 0 ? (

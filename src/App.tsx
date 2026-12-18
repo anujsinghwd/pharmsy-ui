@@ -15,8 +15,12 @@ import { CustomersPage } from './pages/CustomersPage';
 import { SuppliersPage } from './pages/SuppliersPage';
 import { PaymentsPage } from './pages/PaymentsPage';
 import { ReportsPage } from './pages/ReportsPage';
+import { DocumentsPage } from './pages/DocumentsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AuditHistoryPage } from './pages/AuditHistoryPage';
+import { SuperAdminLayout } from './components/super-admin/SuperAdminLayout';
+import { SuperAdminPharmaciesPage } from './pages/SuperAdminPharmaciesPage';
+import { SuperAdminAuditPage } from './pages/SuperAdminAuditPage';
 
 const queryClient = new QueryClient();
 
@@ -47,6 +51,13 @@ export function App() {
             <Route path="/register" element={<SetupPage />} />
             <Route path="/setup" element={<SetupPage />} />
 
+            <Route element={<ProtectedRoute requireSuperAdmin />}>
+              <Route element={<SuperAdminLayout />}>
+                <Route path="/super-admin" element={<SuperAdminPharmaciesPage />} />
+                <Route path="/super-admin/audit" element={<SuperAdminAuditPage />} />
+              </Route>
+            </Route>
+
             <Route element={<ProtectedRoute />}>
               <Route element={<Layout />}>
                 <Route path="/" element={<DashboardPage />} />
@@ -58,6 +69,7 @@ export function App() {
                 <Route path="/suppliers" element={<SuppliersPage />} />
                 <Route path="/payments" element={<PaymentsPage />} />
                 <Route path="/reports" element={<ReportsPage />} />
+                <Route path="/documents" element={<DocumentsPage />} />
                 <Route path="/audit" element={<AuditHistoryPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
               </Route>

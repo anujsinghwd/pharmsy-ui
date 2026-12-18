@@ -1,21 +1,42 @@
-import { useState } from 'react';
-import { Building2, History, ShieldCheck, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Building2, History, Plug, ShieldCheck, Users } from 'lucide-react';
 import { PharmacyProfilePanel } from '../components/settings/PharmacyProfilePanel';
 import { EmployeeManagementPanel } from '../components/settings/EmployeeManagementPanel';
+import { IntegrationsPanel } from '../components/integrations/IntegrationsPanel';
 import { UserActivityPanel } from '../components/settings/UserActivityPanel';
 import { AuditHistoryPanel } from '../components/audit/AuditHistoryPanel';
 
-type SettingsTab = 'profile' | 'users' | 'activity' | 'audit';
+type SettingsTab = 'profile' | 'users' | 'integrations' | 'activity' | 'audit';
 
 const TABS: Array<{ id: SettingsTab; label: string; icon: typeof Building2 }> = [
   { id: 'profile', label: 'Pharmacy Profile', icon: Building2 },
   { id: 'users', label: 'Employee Accounts & Roles', icon: Users },
+  { id: 'integrations', label: 'Integrations', icon: Plug },
   { id: 'activity', label: 'User Activity History', icon: History },
   { id: 'audit', label: 'Audit History', icon: ShieldCheck },
 ];
 
 export function SettingsPage() {
-  const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
+  const isValidTab = (value: string | null): value is SettingsTab =>
+    TABS.some((t) => t.id === value);
+  const [activeTab, setActiveTab] = useState<SettingsTab>(
+    isValidTab(initialTab) ? initialTab : 'profile',
+  );
+
+  useEffect(() => {
+    const param = searchParams.get('tab');
+    if (isValidTab(param) && param !== activeTab) {
+      setActiveTab(param);
+    }
+  }, [searchParams, activeTab]);
+
+  function selectTab(tab: SettingsTab) {
+    setActiveTab(tab);
+    setSearchParams(tab === 'profile' ? {} : { tab }, { replace: true });
+  }
 
   return (
     <div className="flex flex-col gap-3 lg:flex-1 lg:min-h-0">
@@ -34,7 +55,7 @@ export function SettingsPage() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => selectTab(tab.id)}
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                 active
                   ? 'bg-teal-700 text-white shadow-xs'
@@ -50,6 +71,7 @@ export function SettingsPage() {
 
       {activeTab === 'profile' && <PharmacyProfilePanel />}
       {activeTab === 'users' && <EmployeeManagementPanel />}
+      {activeTab === 'integrations' && <IntegrationsPanel />}
       {activeTab === 'activity' && <UserActivityPanel />}
       {activeTab === 'audit' && <AuditHistoryPanel />}
     </div>

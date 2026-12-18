@@ -13,6 +13,7 @@ import {
 import { apiFetch } from '../lib/api';
 import { formatINR, formatShortDate } from '../lib/format';
 import type { DashboardSummary } from '../types/pharmacy';
+import { AppLoader } from '../components/common/AppLoader';
 
 const fallbackSummary: DashboardSummary = {
   todaySales: 0,
@@ -57,7 +58,7 @@ export function DashboardPage() {
             Actionable daily summary, stock alerts, payment breakdown, and outstanding balances.
           </p>
         </div>
-        {isLoading && <span className="text-xs text-slate-400">Refreshing metrics...</span>}
+        {isLoading && <AppLoader inline size="xs" label="Refreshing metrics..." />}
       </div>
 
       <div className="space-y-4 lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-0.5">
