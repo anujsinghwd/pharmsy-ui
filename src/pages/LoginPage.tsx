@@ -101,7 +101,7 @@ export function LoginPage() {
                 </div>
                 <div>
                   <h1 className="text-lg font-bold tracking-tight text-slate-900">
-                    MedDesk Pharmacy
+                    MedDesk
                   </h1>
                   <p className="text-xs text-slate-500">
                     Sign in with your account to continue

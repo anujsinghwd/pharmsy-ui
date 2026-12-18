@@ -12,7 +12,7 @@ export default defineConfig({
       includeAssets: ['pwa-icon.svg', 'apple-touch-icon.png'],
       manifest: {
         id: '/',
-        name: 'MedDesk Pharmacy Management',
+        name: 'MedDesk',
         short_name: 'MedDesk',
         description: 'Simple, modern Pharmacy Management PWA for independent retail pharmacies in India',
         theme_color: '#0f766e',

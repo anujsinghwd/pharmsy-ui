@@ -134,7 +134,7 @@ export function PwaInstallBanner() {
     <>
       <div
         role="region"
-        aria-label="Install MedDesk App"
+        aria-label="Install MedDesk"
         className={`fixed inset-x-3 z-40 print:hidden ${
           hasBottomNav
             ? 'bottom-[calc(4.25rem+env(safe-area-inset-bottom))]'
@@ -152,7 +152,7 @@ export function PwaInstallBanner() {
 
           <div className="min-w-0 flex-1">
             <div className="text-xs font-bold text-slate-900 truncate">
-              Install MedDesk App
+              Install MedDesk
             </div>
             <div className="text-[11px] text-slate-500 leading-snug">
               {platform === 'ios'

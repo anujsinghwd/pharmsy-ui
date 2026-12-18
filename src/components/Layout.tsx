@@ -105,7 +105,7 @@ export function Layout() {
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-bold tracking-tight text-slate-900 truncate">
-                  MedDesk PWA
+                  MedDesk
                 </div>
                 <div className="text-[10px] text-slate-500 truncate">
                   Pharmacy Phase 1
@@ -197,7 +197,7 @@ export function Layout() {
                 </div>
                 <div className="min-w-0">
                   <div className="text-sm font-bold tracking-tight text-slate-900 truncate">
-                    MedDesk PWA
+                    MedDesk
                   </div>
                   <div className="text-[11px] text-slate-500 truncate">
                     {user?.pharmacyName ?? 'Pharmacy Phase 1'}
@@ -278,7 +278,7 @@ export function Layout() {
               <Cross className="h-4 w-4" />
             </div>
             <span className="truncate text-sm lg:text-xs font-semibold text-slate-800 lg:text-slate-600">
-              {user?.pharmacyName ?? 'MedDesk Pharmacy'}
+              {user?.pharmacyName ?? 'MedDesk'}
             </span>
           </div>
 
