@@ -306,14 +306,19 @@ export function PosBillingPage() {
     return { subtotal, itemDiscount, customerDisc, gst, grandTotal };
   }, [cart, customerDiscountPct]);
 
-  const paidAmount =
+  const amountReceived =
     paymentMode === 'CREDIT_NOTE' && paidAmountInput === ''
       ? 0
       : paidAmountInput === ''
         ? totals.grandTotal
         : Number(paidAmountInput);
-  const balanceDue = Math.max(0, Number((totals.grandTotal - paidAmount).toFixed(2)));
-  const changeToReturn = Math.max(0, Number((paidAmount - totals.grandTotal).toFixed(2)));
+  const isCashMode = paymentMode === 'CASH';
+  const balanceDue = Math.max(0, Number((totals.grandTotal - amountReceived).toFixed(2)));
+  const changeToReturn = isCashMode
+    ? Math.max(0, Number((amountReceived - totals.grandTotal).toFixed(2)))
+    : 0;
+  const hasNonCashOverpayment =
+    !isCashMode && amountReceived > totals.grandTotal;
 
   const hasStockViolation = useMemo(() => {
     const requestedPerBatch = new Map<string, number>();
@@ -339,14 +344,25 @@ export function PosBillingPage() {
   }, [cart]);
 
   const createSaleMutation = useMutation({
-    mutationFn: () =>
-      apiFetch<SaleInvoice>('/sales', {
+    mutationFn: async () => {
+      const changeReturned = isCashMode
+        ? Math.max(0, Number((amountReceived - totals.grandTotal).toFixed(2)))
+        : 0;
+      // When cash tendered covers or exceeds grand total, let backend apply exact server totalAmount
+      const appliedPaidAmount =
+        isCashMode && amountReceived >= totals.grandTotal
+          ? undefined
+          : Number(amountReceived.toFixed(2));
+
+      const invoice = await apiFetch<SaleInvoice>('/sales', {
         method: 'POST',
         body: JSON.stringify({
           customerId: selectedCustomer?.id,
           customerDiscountPct,
           paymentMode,
-          paidAmount: Number(paidAmount.toFixed(2)),
+          ...(appliedPaidAmount !== undefined
+            ? { paidAmount: appliedPaidAmount }
+            : {}),
           paymentReference: paymentReference.trim() || undefined,
           items: cart.map((line) => ({
             medicineId: line.medicine.id,
@@ -359,13 +375,19 @@ export function PosBillingPage() {
             discountPct: line.discountPct,
           })),
         }),
-      }),
-    onSuccess: async (invoice) => {
+      });
+      return { invoice, changeReturned };
+    },
+    onSuccess: async ({ invoice, changeReturned }) => {
       setCart([]);
       setPaidAmountInput('');
       setPaymentReference('');
       setErrorMsg(null);
-      setNotice(`Generated invoice ${invoice.invoiceNumber} (${formatINR(Number(invoice.totalAmount))}).`);
+      setNotice(
+        changeReturned > 0
+          ? `Generated invoice ${invoice.invoiceNumber} (${formatINR(Number(invoice.totalAmount))}). Return change: ${formatINR(changeReturned)}.`
+          : `Generated invoice ${invoice.invoiceNumber} (${formatINR(Number(invoice.totalAmount))}).`,
+      );
       setViewingSaleId(invoice.id);
       await queryClient.invalidateQueries({ queryKey: ['medicines'] });
       await queryClient.invalidateQueries({ queryKey: ['inventory-batches'] });
@@ -380,6 +402,7 @@ export function PosBillingPage() {
 
   function handlePaymentModeChange(mode: PaymentMode) {
     setPaymentMode(mode);
+    setErrorMsg(null);
     if (mode === 'CREDIT_NOTE') {
       setPaidAmountInput('0');
     } else if (paidAmountInput === '0') {
@@ -1066,7 +1089,10 @@ export function PosBillingPage() {
                     min={0}
                     placeholder={totals.grandTotal.toFixed(2)}
                     value={paidAmountInput}
-                    onChange={(e) => setPaidAmountInput(e.target.value)}
+                    onChange={(e) => {
+                      setPaidAmountInput(e.target.value);
+                      if (errorMsg) setErrorMsg(null);
+                    }}
                     className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs tabular-nums focus:border-teal-600 focus:outline-none"
                   />
                 </div>
@@ -1115,6 +1141,15 @@ export function PosBillingPage() {
                 </div>
               )}
 
+              {hasNonCashOverpayment && (
+                <div className="flex items-center gap-2 rounded-lg bg-rose-50 p-2.5 text-xs text-rose-700 border border-rose-200">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>
+                    Amount received cannot exceed invoice total ({formatINR(totals.grandTotal)}) for {paymentMode.replace('_', ' ')} payments.
+                  </span>
+                </div>
+              )}
+
               {errorMsg && (
                 <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
                   {errorMsg}
@@ -1124,7 +1159,10 @@ export function PosBillingPage() {
               <button
                 type="button"
                 disabled={
-                  cart.length === 0 || hasStockViolation || createSaleMutation.isPending
+                  cart.length === 0 ||
+                  hasStockViolation ||
+                  hasNonCashOverpayment ||
+                  createSaleMutation.isPending
                 }
                 onClick={() => createSaleMutation.mutate()}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800 disabled:opacity-40"

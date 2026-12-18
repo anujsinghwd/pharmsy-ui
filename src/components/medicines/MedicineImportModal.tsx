@@ -368,9 +368,9 @@ export function MedicineImportModal({ onClose, onImported }: MedicineImportModal
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 sm:p-4">
-      <div className="flex max-h-[92dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 sm:px-6 py-3 sm:py-4">
+    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/45 p-0 sm:items-center sm:p-4">
+      <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white sm:h-auto sm:max-h-[92dvh] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-xl">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3 pt-safe sm:px-6 sm:py-4">
           <div className="min-w-0">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
               <FileSpreadsheet className="h-5 w-5 text-teal-700 shrink-0" />
@@ -780,7 +780,7 @@ export function MedicineImportModal({ onClose, onImported }: MedicineImportModal
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 sm:px-6 py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 pb-safe sm:px-6">
           <div>
             {(step === 'map' || step === 'preview') && (
               <button
