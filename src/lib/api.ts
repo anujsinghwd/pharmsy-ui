@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api';
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/+$/, '');
 const TOKEN_KEY = 'pharmacy_token';
 
 export const AUTH_UNAUTHORIZED_EVENT = 'auth:unauthorized';
@@ -39,7 +39,14 @@ async function ensureCsrfToken(forceRefresh = false): Promise<string> {
       credentials: 'include',
     });
     if (!res.ok) {
-      throw new ApiError(res.status, 'Unable to initialize CSRF protection token');
+      const errBody = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        message?: string;
+      };
+      throw new ApiError(
+        res.status,
+        errBody.error ?? errBody.message ?? 'Unable to initialize CSRF protection token',
+      );
     }
     const data = (await res.json()) as { csrfToken?: string };
     if (!data.csrfToken) {
