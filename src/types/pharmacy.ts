@@ -1,0 +1,745 @@
+export type UserRole = 'OWNER' | 'PHARMACIST' | 'BILLING_OPERATOR' | 'STOCK_MANAGER';
+
+export interface PaginationMeta {
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface PaginatedResponse<T> extends PaginationMeta {
+  items: T[];
+}
+
+export interface AuthUser {
+  id: string;
+  pharmacyId: string;
+  pharmacyName?: string;
+  fullName: string;
+  username: string;
+  role: UserRole;
+  lastLoginAt?: string | null;
+}
+
+export interface AuthResponse {
+  token: string;
+  expiresIn: string;
+  user: AuthUser;
+}
+
+export interface AuthStatusResponse {
+  initialized: boolean;
+  tenantCount?: number;
+}
+
+export interface PharmacyProfile {
+  id: string;
+  name: string;
+  address: string;
+  city: string | null;
+  state: string | null;
+  pincode: string | null;
+  phone: string;
+  email: string | null;
+  gstin: string | null;
+  dlNumber: string | null;
+  invoicePrefix: string;
+  nextInvoiceNumber: number;
+  nearExpiryDays: number;
+  defaultLowStockQty: number;
+  invoiceFooterNote: string | null;
+}
+
+export interface EmployeeUser {
+  id: string;
+  fullName: string;
+  username: string;
+  phone: string | null;
+  role: UserRole;
+  permissions: Record<string, boolean>;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface UserActivityLog {
+  id: string;
+  entityType: string;
+  entityId: string;
+  action: string;
+  reason: string | null;
+  oldValues: unknown;
+  newValues: unknown;
+  createdAt: string;
+  performedBy: {
+    id: string;
+    fullName: string;
+    username: string;
+    role: UserRole;
+  };
+}
+
+export type PaymentMode = 'CASH' | 'UPI' | 'CARD' | 'BANK' | 'CREDIT_NOTE';
+
+export type ReturnDisposition = 'RESELLABLE' | 'DAMAGED' | 'OPENED' | 'EXPIRED';
+
+export interface SalesReturnRecord {
+  id: string;
+  saleInvoiceId?: string | null;
+  customerId: string;
+  returnNumber: string;
+  returnDate: string;
+  reason: string;
+  refundMode: PaymentMode;
+  totalAmount: number;
+  customer: {
+    id: string;
+    name: string;
+    phone?: string | null;
+  };
+  saleInvoice?: {
+    id: string;
+    invoiceNumber: string;
+    invoiceDate: string;
+  } | null;
+  items: Array<{
+    id: string;
+    batchId: string;
+    qtyBaseUnits: number;
+    disposition: ReturnDisposition;
+    unitPrice: number;
+    lineTotal: number;
+    batch: {
+      id: string;
+      batchNumber: string;
+      expiryDate: string;
+      medicine: {
+        id: string;
+        name: string;
+        code: string;
+        baseUnit: string;
+      };
+    };
+  }>;
+}
+
+export interface MedicineBatch {
+  id: string;
+  medicineId: string;
+  batchNumber: string;
+  mfgDate?: string | null;
+  expiryDate: string;
+  purchasePrice: number;
+  mrp: number;
+  sellingPrice: number;
+  availableQtyBaseUnits: number;
+  nonSellableQtyBaseUnits?: number;
+  isExpired?: boolean;
+  isNearExpiry?: boolean;
+}
+
+export interface Medicine {
+  id: string;
+  code: string;
+  name: string;
+  brandName?: string;
+  genericSalt?: string;
+  strength?: string;
+  manufacturer?: string;
+  category?: string;
+  dosageForm?: string;
+  packing?: string;
+  baseUnit: string;
+  sellingUnit: string;
+  conversionFactor: number;
+  hsn?: string;
+  gstRate: number;
+  mrp: number;
+  defaultPurchasePrice: number;
+  defaultSellingPrice: number;
+  barcode?: string;
+  scheduleClass?: string;
+  minStockLevel: number;
+  isActive: boolean;
+  batches?: MedicineBatch[];
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  defaultDiscountPct: number;
+  isCreditAllowed: boolean;
+  creditLimit: number;
+  openingBalance: number;
+  currentBalance: number;
+  isDefaultCash: boolean;
+  isActive: boolean;
+  createdAt?: string;
+}
+
+export interface CustomerStatementEntry {
+  id: string;
+  date: string;
+  type: 'OPENING' | 'SALE' | 'SALE_CANCELLATION' | 'SALES_RETURN' | 'RECEIPT';
+  reference: string;
+  debit: number;
+  credit: number;
+  runningBalance: number;
+  notes?: string | null;
+}
+
+export interface CustomerLedgerResponse {
+  customer: Customer;
+  summary: {
+    openingBalance: number;
+    totalSales: number;
+    totalReturns: number;
+    totalReceipts: number;
+    outstandingBalance: number;
+  };
+  tabCounts?: {
+    statement: number;
+    sales: number;
+    receipts: number;
+  };
+  pagination?: PaginationMeta;
+  statement: CustomerStatementEntry[];
+  sales: Array<{
+    id: string;
+    invoiceNumber: string;
+    invoiceDate: string;
+    totalAmount: number;
+    paidAmount: number;
+    balanceDue: number;
+    paymentStatus: string;
+    status: string;
+  }>;
+  returns: Array<{
+    id: string;
+    returnNumber: string;
+    returnDate: string;
+    reason: string;
+    refundMode: PaymentMode;
+    totalAmount: number;
+  }>;
+  receipts: Array<{
+    id: string;
+    paymentDate: string;
+    mode: PaymentMode;
+    amount: number;
+    referenceNumber?: string | null;
+    notes?: string | null;
+  }>;
+}
+
+export interface Supplier {
+  id: string;
+  name: string;
+  contactPerson?: string | null;
+  phone: string;
+  email?: string | null;
+  gstin?: string | null;
+  address?: string | null;
+  openingBalance: number;
+  currentBalance: number;
+  isActive: boolean;
+  createdAt?: string;
+}
+
+export interface SupplierStatementEntry {
+  id: string;
+  date: string;
+  type: 'OPENING' | 'PURCHASE' | 'PURCHASE_RETURN' | 'PAYMENT';
+  reference: string;
+  debit: number;
+  credit: number;
+  runningBalance: number;
+  notes?: string | null;
+}
+
+export interface SupplierLedgerResponse {
+  supplier: Supplier;
+  summary: {
+    openingBalance: number;
+    totalPurchases: number;
+    totalReturns: number;
+    totalPayments: number;
+    outstandingBalance: number;
+  };
+  tabCounts?: {
+    statement: number;
+    purchases: number;
+    payments: number;
+  };
+  pagination?: PaginationMeta;
+  statement: SupplierStatementEntry[];
+  purchases: Array<{
+    id: string;
+    supplierInvoiceNumber: string;
+    invoiceDate: string;
+    totalAmount: number;
+    paidAmount: number;
+    paymentStatus: string;
+  }>;
+  returns: Array<{
+    id: string;
+    returnNumber: string;
+    returnDate: string;
+    reason: string;
+    totalAmount: number;
+  }>;
+  payments: Array<{
+    id: string;
+    paymentDate: string;
+    mode: PaymentMode;
+    amount: number;
+    referenceNumber?: string | null;
+    notes?: string | null;
+  }>;
+}
+
+export interface PurchaseInvoiceItem {
+  id: string;
+  medicineId: string;
+  batchId: string;
+  qtyBaseUnits: number;
+  freeQtyBaseUnits: number;
+  purchasePrice: number;
+  mrp: number;
+  discountPct: number;
+  gstRate: number;
+  gstAmount: number;
+  lineTotal: number;
+  medicine: {
+    id: string;
+    name: string;
+    code: string;
+    baseUnit: string;
+    sellingUnit: string;
+    conversionFactor: number;
+  };
+  batch: {
+    id: string;
+    batchNumber: string;
+    expiryDate: string;
+    mfgDate?: string | null;
+    sellingPrice: number;
+    availableQtyBaseUnits?: number;
+  };
+}
+
+export interface PurchaseInvoice {
+  id: string;
+  supplierId: string;
+  supplierInvoiceNumber: string;
+  invoiceDate: string;
+  subtotal: number;
+  discountAmount: number;
+  gstAmount: number;
+  totalAmount: number;
+  paidAmount: number;
+  paymentStatus: 'PAID' | 'PARTIAL' | 'UNPAID';
+  notes?: string | null;
+  supplier: {
+    id: string;
+    name: string;
+    phone?: string;
+    gstin?: string | null;
+    address?: string | null;
+  };
+  createdBy?: {
+    id: string;
+    fullName: string;
+  };
+  items: PurchaseInvoiceItem[];
+}
+
+export interface PurchaseReturnRecord {
+  id: string;
+  supplierId: string;
+  purchaseInvoiceId?: string | null;
+  returnNumber: string;
+  returnDate: string;
+  reason: string;
+  totalAmount: number;
+  supplier: {
+    id: string;
+    name: string;
+    phone?: string;
+  };
+  purchaseInvoice?: {
+    id: string;
+    supplierInvoiceNumber: string;
+    invoiceDate: string;
+  } | null;
+  items: Array<{
+    id: string;
+    batchId: string;
+    qtyBaseUnits: number;
+    unitPrice: number;
+    lineTotal: number;
+    batch: {
+      id: string;
+      batchNumber: string;
+      expiryDate: string;
+      medicine: {
+        id: string;
+        name: string;
+        code: string;
+        baseUnit: string;
+      };
+    };
+  }>;
+}
+
+export type BatchWithMedicine = MedicineBatch & {
+  medicine: {
+    id: string;
+    name: string;
+    code: string;
+    baseUnit: string;
+    sellingUnit: string;
+    conversionFactor: number;
+    isActive: boolean;
+  };
+};
+
+export interface MedicineStockSummary {
+  id: string;
+  code: string;
+  name: string;
+  genericSalt?: string | null;
+  manufacturer?: string | null;
+  baseUnit: string;
+  sellingUnit: string;
+  conversionFactor: number;
+  minStockLevel: number;
+  batchCount: number;
+  availableBaseUnits: number;
+  nearExpiryBaseUnits: number;
+  expiredBaseUnits: number;
+  nonSellableBaseUnits: number;
+  stockValue: number;
+  isLowStock: boolean;
+}
+
+export interface StockMovementRecord {
+  id: string;
+  medicineId: string;
+  batchId: string;
+  movementType: string;
+  qtyChangeBaseUnits: number;
+  balanceAfterBaseUnits: number;
+  referenceType: string;
+  referenceId: string;
+  reason?: string | null;
+  createdAt: string;
+  medicine: {
+    id: string;
+    name: string;
+    code: string;
+    baseUnit: string;
+    sellingUnit: string;
+    conversionFactor: number;
+  };
+  batch: {
+    id: string;
+    batchNumber: string;
+    expiryDate: string;
+  };
+  createdBy: {
+    id: string;
+    fullName: string;
+    username: string;
+    role: UserRole;
+  };
+}
+
+export interface SaleInvoiceItem {
+  id: string;
+  medicineId: string;
+  batchId: string;
+  soldUnitName: string;
+  soldQty: number;
+  baseUnitsSold: number;
+  unitPrice: number;
+  discountPct: number;
+  gstRate: number;
+  gstAmount: number;
+  lineTotal: number;
+  medicine: {
+    id: string;
+    name: string;
+    code: string;
+    hsn?: string | null;
+    baseUnit: string;
+    sellingUnit: string;
+    conversionFactor: number;
+  };
+  batch: {
+    id: string;
+    batchNumber: string;
+    expiryDate: string;
+  };
+}
+
+export interface SaleInvoice {
+  id: string;
+  customerId: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  subtotal: number;
+  itemDiscountTotal: number;
+  customerDiscountAmount: number;
+  gstAmount: number;
+  totalAmount: number;
+  paidAmount: number;
+  balanceDue: number;
+  paymentStatus: 'PAID' | 'PARTIAL' | 'UNPAID';
+  status: 'FINALIZED' | 'CANCELLED';
+  cancellationReason?: string | null;
+  cancelledAt?: string | null;
+  customer: {
+    id: string;
+    name: string;
+    phone?: string | null;
+    address?: string | null;
+    isDefaultCash: boolean;
+  };
+  createdBy?: {
+    id: string;
+    fullName: string;
+  };
+  items: SaleInvoiceItem[];
+}
+
+export type PaymentDirection = 'CUSTOMER_RECEIPT' | 'SUPPLIER_PAYMENT';
+
+export interface OpenInvoiceOption {
+  id: string;
+  invoiceNumber: string;
+  invoiceDate: string;
+  totalAmount: number;
+  paidAmount: number;
+  balanceDue: number;
+  paymentStatus: string;
+}
+
+export interface PaymentRecord {
+  id: string;
+  direction: PaymentDirection;
+  customerId?: string | null;
+  supplierId?: string | null;
+  mode: PaymentMode;
+  amount: number;
+  allocatedAmount: number;
+  unallocatedAmount: number;
+  referenceNumber?: string | null;
+  notes?: string | null;
+  paymentDate: string;
+  customer?: {
+    id: string;
+    name: string;
+    phone?: string | null;
+    currentBalance: number;
+  } | null;
+  supplier?: {
+    id: string;
+    name: string;
+    phone?: string;
+    currentBalance: number;
+  } | null;
+  createdBy?: {
+    id: string;
+    fullName: string;
+  };
+  allocations: Array<{
+    id: string;
+    allocatedAmount: number;
+    saleInvoice?: {
+      id: string;
+      invoiceNumber: string;
+      totalAmount: number;
+      balanceDue: number;
+    } | null;
+    purchaseInvoice?: {
+      id: string;
+      supplierInvoiceNumber: string;
+      totalAmount: number;
+      paidAmount: number;
+    } | null;
+  }>;
+}
+
+export interface DailyCashSummary {
+  businessDate: string;
+  openingCash: number;
+  dailySalesTotal: number;
+  dailySalesCount: number;
+  dailyCreditPending: number;
+  cashReceipts: number;
+  upiReceipts: number;
+  cardReceipts: number;
+  bankReceipts: number;
+  supplierCashPayments: number;
+  cashRefunds: number;
+  expectedClosingCash: number;
+  physicalClosingCash: number | null;
+  cashDifference: number | null;
+  discrepancyReason: string | null;
+  closedAt: string | null;
+  closedBy?: {
+    id: string;
+    fullName: string;
+    username: string;
+  } | null;
+}
+
+export interface DailyCashHistoryRecord {
+  id: string;
+  businessDate: string;
+  openingCash: number;
+  cashSales: number;
+  upiSales: number;
+  cardSales: number;
+  bankSales: number;
+  cashRefunds: number;
+  supplierCashPayments: number;
+  expectedClosingCash: number;
+  physicalClosingCash: number | null;
+  cashDifference: number | null;
+  discrepancyReason: string | null;
+  closedAt: string | null;
+  closedBy?: {
+    id: string;
+    fullName: string;
+    username: string;
+  } | null;
+}
+
+export interface DashboardBatchAlert {
+  id: string;
+  medicineName: string;
+  batchNumber: string;
+  expiryDate: string;
+  availableBaseUnits: number;
+  baseUnit: string;
+}
+
+export interface DashboardSummary {
+  todaySales: number;
+  todaySalesCount: number;
+  todayPurchases: number;
+  todayPurchasesCount: number;
+  customerReceivable: number;
+  supplierPayable: number;
+  currentStockValue: number;
+  dailyPayments: {
+    cashReceived: number;
+    upiReceived: number;
+    cardReceived: number;
+    bankReceived: number;
+    cashRefunds: number;
+    supplierPaid: number;
+  };
+  alerts: {
+    lowStockCount: number;
+    nearExpiryCount: number;
+    expiredCount: number;
+    lowStockMedicines: Array<{
+      id: string;
+      name: string;
+      baseUnit: string;
+      available: number;
+      minStockLevel: number;
+    }>;
+    nearExpiryBatches: DashboardBatchAlert[];
+    expiredBatches: DashboardBatchAlert[];
+  };
+}
+
+export interface MedicineImportError {
+  rowIndex: number;
+  code: string;
+  name: string;
+  type: 'VALIDATION' | 'DUPLICATE';
+  reason: string;
+}
+
+export interface MedicineImportPreviewRow {
+  rowIndex: number;
+  code: string;
+  name: string;
+  dosageForm?: string;
+  category?: string;
+  baseUnit: string;
+  sellingUnit: string;
+  conversionFactor: number;
+  gstRate: number;
+  mrp: number | null;
+  defaultPurchasePrice: number | null;
+  defaultSellingPrice: number | null;
+  status: 'VALID' | 'DUPLICATE' | 'INVALID';
+  error?: string;
+}
+
+export interface MedicineBulkImportDryRunResponse {
+  dryRun: true;
+  totalRows: number;
+  validCount: number;
+  invalidCount: number;
+  duplicateCount: number;
+  errorCount: number;
+  errors: MedicineImportError[];
+  previewRows: MedicineImportPreviewRow[];
+}
+
+export interface MedicineBulkImportCommitResponse {
+  dryRun: false;
+  totalRows: number;
+  importedCount: number;
+  duplicateCount: number;
+  invalidCount: number;
+  errorCount: number;
+  errors: MedicineImportError[];
+}
+
+export interface InventoryAlertBatch {
+  id: string;
+  medicineId: string;
+  medicineName: string;
+  medicineCode: string;
+  batchNumber: string;
+  expiryDate: string;
+  availableBaseUnits: number;
+  baseUnit: string;
+  daysRemaining?: number;
+  daysExpired?: number;
+}
+
+export interface InventoryLowStockItem {
+  id: string;
+  code: string;
+  name: string;
+  baseUnit: string;
+  sellingUnit: string;
+  conversionFactor: number;
+  available: number;
+  minStockLevel: number;
+}
+
+export interface InventoryAlertsResponse {
+  nearExpiryDays: number;
+  counts: {
+    lowStock: number;
+    nearExpiry: number;
+    expired: number;
+    total: number;
+  };
+  lowStockMedicines: InventoryLowStockItem[];
+  nearExpiryBatches: InventoryAlertBatch[];
+  expiredBatches: InventoryAlertBatch[];
+}

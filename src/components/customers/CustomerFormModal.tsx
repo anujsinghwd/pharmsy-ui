@@ -1,0 +1,272 @@
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { X } from 'lucide-react';
+import { ApiError, apiFetch } from '../../lib/api';
+import type { Customer } from '../../types/pharmacy';
+
+interface CustomerFormModalProps {
+  customer?: Customer | null;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}
+
+interface FormState {
+  name: string;
+  phone: string;
+  email: string;
+  address: string;
+  defaultDiscountPct: string;
+  isCreditAllowed: boolean;
+  creditLimit: string;
+  openingBalance: string;
+}
+
+function toInitialState(c?: Customer | null): FormState {
+  if (!c) {
+    return {
+      name: '',
+      phone: '',
+      email: '',
+      address: '',
+      defaultDiscountPct: '0',
+      isCreditAllowed: false,
+      creditLimit: '0',
+      openingBalance: '0',
+    };
+  }
+  return {
+    name: c.name,
+    phone: c.phone ?? '',
+    email: c.email ?? '',
+    address: c.address ?? '',
+    defaultDiscountPct: String(Number(c.defaultDiscountPct ?? 0)),
+    isCreditAllowed: c.isCreditAllowed,
+    creditLimit: String(Number(c.creditLimit ?? 0)),
+    openingBalance: String(Number(c.openingBalance ?? 0)),
+  };
+}
+
+export function CustomerFormModal({
+  customer,
+  onClose,
+  onSaved,
+}: CustomerFormModalProps) {
+  const isEdit = Boolean(customer);
+  const isDefaultCash = Boolean(customer?.isDefaultCash);
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState<FormState>(() => toInitialState(customer));
+
+  const mutation = useMutation({
+    mutationFn: () => {
+      const payload = {
+        name: form.name.trim(),
+        phone: form.phone,
+        email: form.email,
+        address: form.address,
+        defaultDiscountPct: Number(form.defaultDiscountPct || 0),
+        isCreditAllowed: isDefaultCash ? false : form.isCreditAllowed,
+        creditLimit: form.isCreditAllowed && !isDefaultCash ? Number(form.creditLimit || 0) : 0,
+        openingBalance: Number(form.openingBalance || 0),
+      };
+      if (isEdit && customer) {
+        return apiFetch<Customer>(`/customers/${customer.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+      }
+      return apiFetch<Customer>('/customers', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
+    onSuccess: async (saved) => {
+      await queryClient.invalidateQueries({ queryKey: ['customers'] });
+      await queryClient.invalidateQueries({ queryKey: ['customer-ledger', saved.id] });
+      onSaved(
+        isEdit
+          ? `Updated customer "${saved.name}".`
+          : `Registered customer "${saved.name}".`,
+      );
+      onClose();
+    },
+  });
+
+  function update<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    mutation.mutate();
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 sm:p-4">
+      <div className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xl">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">
+              {isEdit ? `Edit Customer — ${customer?.name}` : 'Register Customer'}
+            </h2>
+            <p className="text-xs text-slate-500">
+              Configure contact details, default discount, and credit eligibility/limit.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700">Customer Name *</label>
+            <input
+              type="text"
+              required
+              value={form.name}
+              onChange={(e) => update('name', e.target.value)}
+              placeholder="Meera Krishnan"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">
+              Mobile Number {form.isCreditAllowed ? '*' : ''}
+            </label>
+            <input
+              type="tel"
+              required={form.isCreditAllowed}
+              value={form.phone}
+              onChange={(e) => update('phone', e.target.value)}
+              placeholder="9900112233"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+            />
+            {form.isCreditAllowed && (
+              <span className="mt-1 block text-[11px] text-slate-400">
+                Required for credit-eligible customer accounts
+              </span>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">Email</label>
+            <input
+              type="email"
+              value={form.email}
+              onChange={(e) => update('email', e.target.value)}
+              placeholder="meera@example.com"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700">Address</label>
+            <input
+              type="text"
+              value={form.address}
+              onChange={(e) => update('address', e.target.value)}
+              placeholder="12th Main, HAL 2nd Stage, Bengaluru"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">
+              Default Discount (%)
+            </label>
+            <input
+              type="number"
+              step="0.5"
+              min={0}
+              max={50}
+              value={form.defaultDiscountPct}
+              onChange={(e) => update('defaultDiscountPct', e.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">
+              Opening Balance (₹)
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              value={form.openingBalance}
+              onChange={(e) => update('openingBalance', e.target.value)}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+            />
+          </div>
+
+          {!isDefaultCash && (
+            <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.isCreditAllowed}
+                  onChange={(e) => update('isCreditAllowed', e.target.checked)}
+                  className="rounded text-teal-700 focus:ring-teal-600"
+                />
+                <span>Allow Credit / Partial Payments</span>
+              </label>
+
+              {form.isCreditAllowed && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Credit Limit (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="1"
+                    value={form.creditLimit}
+                    onChange={(e) => update('creditLimit', e.target.value)}
+                    placeholder="5000"
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                  />
+                  <span className="mt-1 block text-[11px] text-slate-400">
+                    Set 0 for unlimited credit when credit is enabled.
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {mutation.isError && (
+            <div className="sm:col-span-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+              {mutation.error instanceof ApiError
+                ? mutation.error.message
+                : 'Failed to save customer'}
+            </div>
+          )}
+
+          <div className="sm:col-span-2 flex justify-end gap-3 border-t border-slate-100 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={mutation.isPending}
+              className="rounded-lg bg-teal-700 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+            >
+              {mutation.isPending
+                ? 'Saving...'
+                : isEdit
+                  ? 'Save Changes'
+                  : 'Register Customer'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
