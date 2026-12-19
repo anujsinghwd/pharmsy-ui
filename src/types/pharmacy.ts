@@ -465,6 +465,51 @@ export interface MedicineStockSummary {
   isLowStock: boolean;
 }
 
+export interface OpeningStockSaveResponse {
+  referenceNo: string;
+  createdBatches: number;
+  updatedBatches: number;
+  skippedBatches: number;
+  totalUnitsAdded: number;
+  totalValueAdded: number;
+}
+
+export interface OpeningStockImportRow {
+  rowNumber: number;
+  status: 'valid' | 'duplicate' | 'error';
+  errors: string[];
+  medicineId?: string;
+  medicineCode?: string;
+  medicineName?: string;
+  batchNumber: string;
+  mfgDate?: string;
+  expiryDate?: string;
+  qty?: number;
+  isBaseUnit: boolean;
+  unitLabel?: string;
+  qtyBaseUnits?: number;
+  purchasePrice?: number;
+  mrp?: number;
+  sellingPrice?: number;
+  stockValue: number;
+}
+
+export interface OpeningStockImportResponse {
+  dryRun: boolean;
+  totalRows: number;
+  validCount: number;
+  duplicateCount: number;
+  errorCount: number;
+  importedCount?: number;
+  skippedCount?: number;
+  createdBatches?: number;
+  updatedBatches?: number;
+  referenceNo?: string;
+  totalUnitsAdded?: number;
+  totalValueAdded: number;
+  rows: OpeningStockImportRow[];
+}
+
 export interface StockMovementRecord {
   id: string;
   medicineId: string;

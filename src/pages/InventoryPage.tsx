@@ -5,8 +5,10 @@ import {
   AlertTriangle,
   Boxes,
   CheckCircle2,
+  FileSpreadsheet,
   History,
   Layers,
+  PackagePlus,
   Search,
   SlidersHorizontal,
 } from 'lucide-react';
@@ -14,6 +16,8 @@ import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
 import { formatINR, formatShortDate, formatUnitStock } from '../lib/format';
 import { StockAdjustmentModal } from '../components/inventory/StockAdjustmentModal';
+import { OpeningStockModal } from '../components/inventory/OpeningStockModal';
+import { OpeningStockImportModal } from '../components/inventory/OpeningStockImportModal';
 import { PaginationControls } from '../components/common/PaginationControls';
 import { AppLoader } from '../components/common/AppLoader';
 import {
@@ -72,6 +76,8 @@ export function InventoryPage() {
   const [movementTypeFilter, setMovementTypeFilter] = useState('');
   const [query, setQuery] = useState('');
   const [adjustingBatch, setAdjustingBatch] = useState<BatchWithMedicine | null>(null);
+  const [openingStockOpen, setOpeningStockOpen] = useState(false);
+  const [importStockOpen, setImportStockOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const batchesPage = useServerPagination(`${tab}|${batchFilter}|${query}`);
@@ -140,9 +146,30 @@ export function InventoryPage() {
         <div>
           <h1 className="text-lg font-bold text-slate-900">Batch-wise Inventory</h1>
           <p className="text-xs text-slate-500">
-            View batch &amp; medicine stock, near-expiry/expired/low-stock alerts, stock adjustments, and movements.
+            View batch &amp; medicine stock, opening stock onboarding, alerts, adjustments, and movements.
           </p>
         </div>
+
+        {canAdjust && (
+          <div className="flex w-full sm:w-auto items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setImportStockOpen(true)}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-teal-700" />
+              Import Stock
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpeningStockOpen(true)}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-teal-800"
+            >
+              <PackagePlus className="h-3.5 w-3.5" />
+              Opening Stock
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="flex shrink-0 gap-1.5 overflow-x-auto no-scrollbar border-b border-slate-200 pb-2">
@@ -238,6 +265,7 @@ export function InventoryPage() {
             className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700"
           >
             <option value="">All Movement Types</option>
+            <option value="OPENING_STOCK">Opening Stock Only</option>
             <option value="PURCHASES">Purchases &amp; Purchase Returns</option>
             <option value="SALES">Sales, Returns &amp; Cancellations</option>
             <option value="ADJUSTMENTS">Stock Adjustments Only</option>
@@ -649,7 +677,13 @@ export function InventoryPage() {
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-600">
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-800">
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-medium ${
+                          mv.movementType === 'OPENING_STOCK'
+                            ? 'bg-indigo-100 text-indigo-800'
+                            : 'bg-slate-100 text-slate-800'
+                        }`}
+                      >
                         {mv.movementType}
                       </span>
                       <span className="truncate text-slate-500">
@@ -699,7 +733,13 @@ export function InventoryPage() {
                       </div>
                     </td>
                     <td className="px-3 py-1.5">
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-800">
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-medium ${
+                          mv.movementType === 'OPENING_STOCK'
+                            ? 'bg-indigo-100 text-indigo-800'
+                            : 'bg-slate-100 text-slate-800'
+                        }`}
+                      >
                         {mv.movementType}
                       </span>
                     </td>
@@ -743,6 +783,20 @@ export function InventoryPage() {
           batch={adjustingBatch}
           onClose={() => setAdjustingBatch(null)}
           onSaved={(msg) => setNotice(msg)}
+        />
+      )}
+
+      {openingStockOpen && (
+        <OpeningStockModal
+          onClose={() => setOpeningStockOpen(false)}
+          onSaved={(msg) => setNotice(msg)}
+        />
+      )}
+
+      {importStockOpen && (
+        <OpeningStockImportModal
+          onClose={() => setImportStockOpen(false)}
+          onImported={(msg) => setNotice(msg)}
         />
       )}
     </div>
