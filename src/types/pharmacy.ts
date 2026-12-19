@@ -78,6 +78,8 @@ export interface PharmacyProfile {
   gstin: string | null;
   dlNumber: string | null;
   invoicePrefix: string;
+  pharmacyCode?: string;
+  invoiceNumberSample?: string;
   nextInvoiceNumber: number;
   nearExpiryDays: number;
   defaultLowStockQty: number;

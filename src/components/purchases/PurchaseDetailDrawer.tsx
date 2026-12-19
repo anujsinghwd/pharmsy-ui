@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Download, Edit3, Printer, X } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
@@ -71,9 +73,16 @@ export function PurchaseDetailDrawer({
     queryFn: () => apiFetch<PurchaseInvoice>(`/purchases/${purchaseId}`),
   });
 
-  return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/40">
-      <div className="flex h-full w-full max-w-3xl flex-col bg-white shadow-xl pt-safe pb-safe">
+  useEffect(() => {
+    document.body.classList.add('print-modal-active');
+    return () => {
+      document.body.classList.remove('print-modal-active');
+    };
+  }, []);
+
+  return createPortal(
+    <div className="print-modal-overlay fixed inset-0 z-40 flex justify-end bg-slate-900/40">
+      <div className="print-modal-panel flex h-full w-full max-w-3xl flex-col bg-white shadow-xl pt-safe pb-safe">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 sm:px-6 py-3 sm:py-4 print:hidden">
           <div>
             <h2 className="text-base font-bold text-slate-900">
@@ -121,7 +130,7 @@ export function PurchaseDetailDrawer({
             <AppLoader label="Loading purchase record..." />
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          <div className="print-modal-body flex-1 overflow-y-auto p-6 space-y-6">
             <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-2">
               <div>
                 <div className="text-slate-500">Supplier</div>
@@ -287,6 +296,7 @@ export function PurchaseDetailDrawer({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

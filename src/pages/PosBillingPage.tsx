@@ -124,13 +124,14 @@ export function PosBillingPage() {
   const [lastCreatedCustomer, setLastCreatedCustomer] = useState<Customer | null>(null);
   const [variantMedicine, setVariantMedicine] = useState<Medicine | null>(null);
 
+  const trimmedQuery = query.trim();
+  const hasSearchQuery = trimmedQuery.length > 0;
+
   const { data: medicines = [], isLoading: loadingMeds } = useQuery({
-    queryKey: ['medicines', query, false],
-    queryFn: () => {
-      const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : '';
-      return apiFetch<Medicine[]>(`/medicines${qs}`);
-    },
-    enabled: tab === 'pos',
+    queryKey: ['medicines', trimmedQuery, false],
+    queryFn: () =>
+      apiFetch<Medicine[]>(`/medicines?q=${encodeURIComponent(trimmedQuery)}`),
+    enabled: tab === 'pos' && hasSearchQuery,
   });
 
   const { data: customers = [] } = useQuery({
@@ -423,6 +424,169 @@ export function PosBillingPage() {
     return medicines.filter((m) => getEligibleBatches(m).length > 0);
   }, [medicines, inStockOnly]);
 
+  const addedMedicines = useMemo(() => {
+    const map = new Map<string, Medicine>();
+    for (const line of cart) {
+      if (!map.has(line.medicine.id)) {
+        map.set(line.medicine.id, line.medicine);
+      }
+    }
+    return Array.from(map.values());
+  }, [cart]);
+
+  const otherAddedMedicines = useMemo(() => {
+    if (!hasSearchQuery) return addedMedicines;
+    const searchIds = new Set(filteredCatalog.map((m) => m.id));
+    return addedMedicines.filter((m) => !searchIds.has(m.id));
+  }, [hasSearchQuery, filteredCatalog, addedMedicines]);
+
+  const showCatalogToggle = hasSearchQuery || addedMedicines.length > 0;
+
+  function renderCatalogCard(med: Medicine) {
+    const eligible = getEligibleBatches(med);
+    const fefoBatch = eligible[0];
+    const hasVariants = med.conversionFactor > 1 || eligible.length > 1;
+    const breakdown = cartBreakdownByMedicine.get(med.id);
+    const inCartQty = breakdown?.totalQty ?? 0;
+    const breakdownParts: string[] = [];
+    if (breakdown?.packQty) {
+      breakdownParts.push(
+        `${breakdown.packQty} ${med.sellingUnit}${breakdown.packQty === 1 ? '' : 's'}`,
+      );
+    }
+    if (breakdown?.looseQty) {
+      breakdownParts.push(
+        `${breakdown.looseQty} ${med.baseUnit}${breakdown.looseQty === 1 ? '' : 's'}`,
+      );
+    }
+    const breakdownLabel = breakdownParts.join(' + ');
+    const isLowStock =
+      fefoBatch && fefoBatch.availableQtyBaseUnits <= med.minStockLevel;
+    const nearExpiryDaysLimit = 90 * 24 * 60 * 60 * 1000;
+    const isNearExpiry =
+      fefoBatch &&
+      new Date(fefoBatch.expiryDate).getTime() - Date.now() <= nearExpiryDaysLimit;
+
+    return (
+      <div
+        key={med.id}
+        className={`flex flex-col justify-between gap-2 rounded-xl border p-2.5 transition-colors ${
+          inCartQty > 0
+            ? 'border-teal-300 bg-teal-50/30'
+            : fefoBatch
+              ? 'border-slate-200 bg-white hover:border-teal-300 hover:bg-slate-50/50'
+              : 'border-slate-200 bg-slate-50/60 opacity-65'
+        }`}
+      >
+        {/* Top row: Name + Stock Pill */}
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="truncate text-xs font-bold text-slate-900">
+              {med.name}
+            </div>
+            <div className="truncate text-[11px] text-slate-500">
+              {med.genericSalt ?? med.code}
+            </div>
+          </div>
+
+          {fefoBatch ? (
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
+                isLowStock
+                  ? 'bg-amber-100 text-amber-800'
+                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+              }`}
+            >
+              {fefoBatch.availableQtyBaseUnits} {med.baseUnit}
+              {fefoBatch.availableQtyBaseUnits === 1 ? '' : 's'}
+            </span>
+          ) : (
+            <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+              Out of stock
+            </span>
+          )}
+        </div>
+
+        {/* Bottom row: Price + Expiry + Add or Stepper */}
+        <div className="flex items-end justify-between gap-2 pt-0.5">
+          <div className="min-w-0">
+            {fefoBatch ? (
+              <>
+                <div className="text-xs font-bold tabular-nums text-slate-900">
+                  {formatINR(Number(fefoBatch.sellingPrice))}
+                  <span className="font-normal text-[10px] text-slate-500">
+                    {' '}
+                    / {med.sellingUnit}
+                  </span>
+                </div>
+                <div className="mt-0.5 flex items-center gap-1.5">
+                  <span
+                    className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                      isNearExpiry
+                        ? 'bg-amber-100 text-amber-900 font-semibold'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    {isNearExpiry ? 'Near Exp: ' : 'Exp: '}
+                    {formatShortDate(fefoBatch.expiryDate)}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <span className="text-[11px] text-rose-600">No sellable batch</span>
+            )}
+          </div>
+
+          {inCartQty > 0 ? (
+            breakdown && breakdown.lineCount > 1 ? (
+              <button
+                type="button"
+                onClick={() => handleCatalogAddClick(med)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-teal-600 bg-teal-50 px-2.5 py-1.5 text-[11px] font-bold text-teal-900 shadow-2xs transition hover:bg-teal-100"
+              >
+                <span className="truncate max-w-[140px]">
+                  {breakdownLabel || `${inCartQty} in cart`}
+                </span>
+                <Pencil className="h-3 w-3 shrink-0 text-teal-700" />
+              </button>
+            ) : (
+              <div className="flex shrink-0 items-center gap-1.5">
+                {hasVariants && (
+                  <button
+                    type="button"
+                    onClick={() => handleCatalogAddClick(med)}
+                    title={`Choose ${med.sellingUnit} & ${med.baseUnit} quantities`}
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 text-[10px] font-semibold text-teal-800 hover:bg-teal-100"
+                  >
+                    <span>Mix</span>
+                  </button>
+                )}
+                <CatalogQtyStepper
+                  value={inCartQty}
+                  medicineName={med.name}
+                  disableIncrement={!fefoBatch}
+                  onDecrement={() => decrementMedicineFefo(med)}
+                  onIncrement={() => incrementMedicineInCart(med)}
+                  onSetQty={(nextQty) => setMedicineQtyFefo(med, nextQty)}
+                />
+              </div>
+            )
+          ) : (
+            <button
+              type="button"
+              disabled={!fefoBatch}
+              onClick={() => handleCatalogAddClick(med)}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-800 active:scale-[0.98] disabled:opacity-40"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Add</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   const cartBreakdownByMedicine = useMemo(() => {
     const map = new Map<
       string,
@@ -673,10 +837,33 @@ export function PosBillingPage() {
       )}
 
       {tab === 'pos' ? (
-        <div className="grid grid-cols-1 gap-4 pb-20 lg:pb-0 lg:flex-1 lg:min-h-0 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-3 sm:gap-4 pb-20 lg:pb-0 lg:flex-1 lg:min-h-0 lg:grid-cols-12">
+          {/* Mobile-only Customer selector above Find & Add Medicine */}
+          <div className="lg:hidden rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-xs font-bold uppercase tracking-wide text-slate-800">
+                Customer
+              </label>
+              <button
+                type="button"
+                onClick={() => setCustomerModalSeed({})}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-teal-600 bg-teal-50 px-3.5 text-xs font-semibold text-teal-800 shadow-2xs transition hover:bg-teal-100 active:scale-[0.98]"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>New Customer</span>
+              </button>
+            </div>
+            <CustomerCombobox
+              customers={customers}
+              selectedCustomer={selectedCustomer}
+              onSelect={handleCustomerChange}
+              onCreateNew={(seed) => setCustomerModalSeed(seed ?? {})}
+            />
+          </div>
+
           <div className="flex flex-col gap-3 lg:col-span-8 lg:h-full lg:min-h-0">
             {/* Step 1: Find & Add Medicine */}
-            <div className="shrink-0 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs space-y-2.5">
+            <div className="shrink-0 rounded-xl border border-slate-200 bg-white p-3 shadow-xs space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-teal-700 text-[11px] font-bold text-white">
@@ -707,23 +894,29 @@ export function PosBillingPage() {
                     </button>
                   </label>
 
-                  <button
-                    type="button"
-                    onClick={() => setCatalogCollapsed((v) => !v)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    {catalogCollapsed ? (
-                      <>
-                        <ChevronDown className="h-3.5 w-3.5" />
-                        Show ({filteredCatalog.length})
-                      </>
-                    ) : (
-                      <>
-                        <ChevronUp className="h-3.5 w-3.5" />
-                        Hide
-                      </>
-                    )}
-                  </button>
+                  {showCatalogToggle && (
+                    <button
+                      type="button"
+                      onClick={() => setCatalogCollapsed((v) => !v)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                    >
+                      {catalogCollapsed ? (
+                        <>
+                          <ChevronDown className="h-3.5 w-3.5" />
+                          Show (
+                          {hasSearchQuery
+                            ? filteredCatalog.length + otherAddedMedicines.length
+                            : addedMedicines.length}
+                          )
+                        </>
+                      ) : (
+                        <>
+                          <ChevronUp className="h-3.5 w-3.5" />
+                          Hide
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -738,178 +931,71 @@ export function PosBillingPage() {
                     if (catalogCollapsed) setCatalogCollapsed(false);
                   }}
                   onKeyDown={handleSearchKeyDown}
-                  placeholder="Type medicine name, salt, code, or scan barcode (Enter to quick-add)..."
-                  className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-12 text-xs text-slate-900 placeholder:text-slate-400 transition focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15"
+                  placeholder="Type medicine name, salt, code, or scan barcode..."
+                  className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-11 text-xs text-slate-900 placeholder:text-slate-400 transition focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/15"
                 />
-                <kbd className="pointer-events-none hidden sm:inline-flex items-center rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2">
-                  F2
-                </kbd>
+                {query.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery('');
+                      searchInputRef.current?.focus();
+                    }}
+                    aria-label="Clear search"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                ) : (
+                  <kbd className="pointer-events-none hidden sm:inline-flex items-center rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2">
+                    F2
+                  </kbd>
+                )}
               </div>
 
               {!catalogCollapsed && (
                 <div
-                  className={`overflow-y-auto pr-0.5 ${
-                    cart.length === 0 ? 'max-h-[55dvh] lg:max-h-72' : 'max-h-[55dvh] lg:max-h-56'
+                  className={`h-[280px] overflow-y-auto overscroll-contain bg-white pr-0.5 space-y-2.5 lg:h-auto lg:max-h-56 ${
+                    showCatalogToggle ? 'block' : 'lg:hidden'
                   }`}
                 >
-                  {loadingMeds ? (
-                    <div className="flex justify-center py-6">
-                      <AppLoader size="xs" label="Searching medicines..." />
+                  {hasSearchQuery && (
+                    <div className="space-y-1.5">
+                      {otherAddedMedicines.length > 0 && (
+                        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500 px-0.5">
+                          Search Results ({loadingMeds ? '...' : filteredCatalog.length})
+                        </div>
+                      )}
+                      {loadingMeds ? (
+                        <div className="flex justify-center py-5">
+                          <AppLoader size="xs" label="Searching medicines..." />
+                        </div>
+                      ) : filteredCatalog.length === 0 ? (
+                        <p className="rounded-xl border border-dashed border-slate-200 py-5 text-center text-xs text-slate-400">
+                          No matching medicines found.
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                          {filteredCatalog.map((med) => renderCatalogCard(med))}
+                        </div>
+                      )}
                     </div>
-                  ) : filteredCatalog.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400">
-                      No matching medicines found.
-                    </p>
-                  ) : (
-                    <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                      {filteredCatalog.map((med) => {
-                        const eligible = getEligibleBatches(med);
-                        const fefoBatch = eligible[0];
-                        const hasVariants = med.conversionFactor > 1 || eligible.length > 1;
-                        const breakdown = cartBreakdownByMedicine.get(med.id);
-                        const inCartQty = breakdown?.totalQty ?? 0;
-                        const breakdownParts: string[] = [];
-                        if (breakdown?.packQty) {
-                          breakdownParts.push(
-                            `${breakdown.packQty} ${med.sellingUnit}${breakdown.packQty === 1 ? '' : 's'}`,
-                          );
-                        }
-                        if (breakdown?.looseQty) {
-                          breakdownParts.push(
-                            `${breakdown.looseQty} ${med.baseUnit}${breakdown.looseQty === 1 ? '' : 's'}`,
-                          );
-                        }
-                        const breakdownLabel = breakdownParts.join(' + ');
-                        const isLowStock =
-                          fefoBatch &&
-                          fefoBatch.availableQtyBaseUnits <= med.minStockLevel;
-                        const nearExpiryDaysLimit = 90 * 24 * 60 * 60 * 1000;
-                        const isNearExpiry =
-                          fefoBatch &&
-                          new Date(fefoBatch.expiryDate).getTime() - Date.now() <=
-                            nearExpiryDaysLimit;
+                  )}
 
-                        return (
-                          <div
-                            key={med.id}
-                            className={`flex flex-col justify-between gap-2 rounded-xl border p-2.5 transition-colors ${
-                              inCartQty > 0
-                                ? 'border-teal-300 bg-teal-50/30'
-                                : fefoBatch
-                                  ? 'border-slate-200 bg-white hover:border-teal-300 hover:bg-slate-50/50'
-                                  : 'border-slate-200 bg-slate-50/60 opacity-65'
-                            }`}
-                          >
-                            {/* Top row: Name + Stock Pill */}
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <div className="truncate text-xs font-bold text-slate-900">
-                                  {med.name}
-                                </div>
-                                <div className="truncate text-[11px] text-slate-500">
-                                  {med.genericSalt ?? med.code}
-                                </div>
-                              </div>
-
-                              {fefoBatch ? (
-                                <span
-                                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
-                                    isLowStock
-                                      ? 'bg-amber-100 text-amber-800'
-                                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
-                                  }`}
-                                >
-                                  {fefoBatch.availableQtyBaseUnits} {med.baseUnit}
-                                  {fefoBatch.availableQtyBaseUnits === 1 ? '' : 's'}
-                                </span>
-                              ) : (
-                                <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
-                                  Out of stock
-                                </span>
-                              )}
-                            </div>
-
-                            {/* Bottom row: Price + Expiry + Add or Stepper */}
-                            <div className="flex items-end justify-between gap-2 pt-0.5">
-                              <div className="min-w-0">
-                                {fefoBatch ? (
-                                  <>
-                                    <div className="text-xs font-bold tabular-nums text-slate-900">
-                                      {formatINR(Number(fefoBatch.sellingPrice))}
-                                      <span className="font-normal text-[10px] text-slate-500">
-                                        {' '}
-                                        / {med.sellingUnit}
-                                      </span>
-                                    </div>
-                                    <div className="mt-0.5 flex items-center gap-1.5">
-                                      <span
-                                        className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                                          isNearExpiry
-                                            ? 'bg-amber-100 text-amber-900 font-semibold'
-                                            : 'text-slate-500'
-                                        }`}
-                                      >
-                                        {isNearExpiry ? 'Near Exp: ' : 'Exp: '}
-                                        {formatShortDate(fefoBatch.expiryDate)}
-                                      </span>
-                                    </div>
-                                  </>
-                                ) : (
-                                  <span className="text-[11px] text-rose-600">
-                                    No sellable batch
-                                  </span>
-                                )}
-                              </div>
-
-                              {inCartQty > 0 ? (
-                                breakdown && breakdown.lineCount > 1 ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleCatalogAddClick(med)}
-                                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-teal-600 bg-teal-50 px-2.5 py-1.5 text-[11px] font-bold text-teal-900 shadow-2xs transition hover:bg-teal-100"
-                                  >
-                                    <span className="truncate max-w-[140px]">
-                                      {breakdownLabel || `${inCartQty} in cart`}
-                                    </span>
-                                    <Pencil className="h-3 w-3 shrink-0 text-teal-700" />
-                                  </button>
-                                ) : (
-                                  <div className="flex shrink-0 items-center gap-1.5">
-                                    {hasVariants && (
-                                      <button
-                                        type="button"
-                                        onClick={() => handleCatalogAddClick(med)}
-                                        title={`Choose ${med.sellingUnit} & ${med.baseUnit} quantities`}
-                                        className="inline-flex h-7 items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 text-[10px] font-semibold text-teal-800 hover:bg-teal-100"
-                                      >
-                                        <span>Mix</span>
-                                      </button>
-                                    )}
-                                    <CatalogQtyStepper
-                                      value={inCartQty}
-                                      medicineName={med.name}
-                                      disableIncrement={!fefoBatch}
-                                      onDecrement={() => decrementMedicineFefo(med)}
-                                      onIncrement={() => incrementMedicineInCart(med)}
-                                      onSetQty={(nextQty) => setMedicineQtyFefo(med, nextQty)}
-                                    />
-                                  </div>
-                                )
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={!fefoBatch}
-                                  onClick={() => handleCatalogAddClick(med)}
-                                  className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-800 active:scale-[0.98] disabled:opacity-40"
-                                >
-                                  <Plus className="h-3.5 w-3.5" />
-                                  <span>Add</span>
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
+                  {otherAddedMedicines.length > 0 && (
+                    <div
+                      className={`space-y-1.5 ${
+                        hasSearchQuery ? 'border-t border-slate-200 pt-2.5' : ''
+                      }`}
+                    >
+                      <div className="text-[10px] font-bold uppercase tracking-wide text-teal-800 px-0.5">
+                        {hasSearchQuery
+                          ? `Already Added (${otherAddedMedicines.length})`
+                          : `Added to Bill (${otherAddedMedicines.length})`}
+                      </div>
+                      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                        {otherAddedMedicines.map((med) => renderCatalogCard(med))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1255,11 +1341,13 @@ export function PosBillingPage() {
                   3
                 </span>
                 <h2 className="text-sm font-bold text-slate-900">
-                  Customer &amp; Payment Checkout
+                  <span className="lg:hidden">Payment &amp; Checkout</span>
+                  <span className="hidden lg:inline">Customer &amp; Payment Checkout</span>
                 </h2>
               </div>
 
-              <div>
+              {/* Desktop-only Customer selector (on mobile it lives above Find & Add Medicine) */}
+              <div className="hidden lg:block">
                 <div className="flex items-center justify-between gap-2">
                   <label className="block text-[11px] font-semibold text-slate-700">
                     Customer
@@ -1267,9 +1355,9 @@ export function PosBillingPage() {
                   <button
                     type="button"
                     onClick={() => setCustomerModalSeed({})}
-                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-teal-700 transition-colors hover:bg-teal-50 hover:text-teal-800"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-teal-600 bg-teal-50 px-3 text-xs font-semibold text-teal-800 shadow-2xs transition hover:bg-teal-100 active:scale-[0.98]"
                   >
-                    <UserPlus className="h-3 w-3" />
+                    <UserPlus className="h-3.5 w-3.5" />
                     <span>New Customer</span>
                   </button>
                 </div>

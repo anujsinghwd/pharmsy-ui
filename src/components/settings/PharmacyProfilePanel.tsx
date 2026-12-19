@@ -267,12 +267,26 @@ export function PharmacyProfilePanel() {
               <label className="block text-xs font-semibold text-slate-700">Invoice Prefix</label>
               <input
                 type="text"
-                maxLength={10}
+                maxLength={8}
                 required
                 value={form.invoicePrefix}
-                onChange={(e) => updateField('invoicePrefix', e.target.value.toUpperCase())}
+                onChange={(e) =>
+                  updateField(
+                    'invoicePrefix',
+                    e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''),
+                  )
+                }
                 className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs focus:border-teal-600 focus:outline-none disabled:bg-slate-50"
               />
+              {profile?.pharmacyCode && (
+                <p className="mt-1 text-[10px] text-slate-500 font-mono truncate">
+                  Next:{' '}
+                  {(form.invoicePrefix || 'INV').toUpperCase()}-
+                  {profile.pharmacyCode}-
+                  {new Date().toISOString().slice(0, 10).replace(/-/g, '')}-
+                  {String(profile.nextInvoiceNumber ?? 1).padStart(5, '0')}
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700">

@@ -30,3 +30,48 @@
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
 }
+
+/* Print layout: when an invoice/purchase drawer is open, hide the background app root
+   and render the drawer in normal document flow so browsers never duplicate fixed overlays across pages. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body.print-modal-active {
+    background-color: #ffffff !important;
+    overflow: visible !important;
+  }
+
+  body.print-modal-active > #root {
+    display: none !important;
+  }
+
+  .print-modal-overlay {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    background: transparent !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .print-modal-panel {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+
+  .print-modal-body {
+    overflow: visible !important;
+    height: auto !important;
+    padding: 0 !important;
+  }
+}
