@@ -126,7 +126,7 @@ export function BatchDropdown({
               bottom: openUpwards ? window.innerHeight - rect.top + 4 : undefined,
               width: dropdownWidth,
             }}
-            className="z-50 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
+            className="z-[60] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
           >
             <div className="border-b border-slate-100 bg-slate-50 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
               Select Eligible Batch (FEFO Ordered)
@@ -271,6 +271,98 @@ export function QtyStepper({ value, onChange }: QtyStepperProps) {
   );
 }
 
+interface CatalogQtyStepperProps {
+  value: number;
+  medicineName: string;
+  disableIncrement?: boolean;
+  onDecrement: () => void;
+  onIncrement: () => void;
+  onSetQty: (nextQty: number) => void;
+}
+
+export function CatalogQtyStepper({
+  value,
+  medicineName,
+  disableIncrement = false,
+  onDecrement,
+  onIncrement,
+  onSetQty,
+}: CatalogQtyStepperProps) {
+  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState(String(value));
+
+  function commitDraft() {
+    setFocused(false);
+    const trimmed = draft.trim();
+    if (trimmed === '') {
+      setDraft(String(value));
+      return;
+    }
+    const parsed = Math.trunc(Number(trimmed));
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      setDraft(String(value));
+      return;
+    }
+    if (parsed !== value) {
+      onSetQty(parsed);
+    }
+  }
+
+  return (
+    <div className="inline-flex shrink-0 items-center rounded-lg border border-teal-300 bg-white shadow-2xs overflow-hidden">
+      <button
+        type="button"
+        onClick={onDecrement}
+        aria-label={`Decrease ${medicineName} quantity`}
+        className="flex h-7 w-7 items-center justify-center text-teal-800 hover:bg-teal-50 active:bg-teal-100"
+      >
+        <Minus className="h-3.5 w-3.5" />
+      </button>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={0}
+        aria-label={`${medicineName} quantity`}
+        value={focused ? draft : String(value)}
+        onFocus={(e) => {
+          setFocused(true);
+          setDraft(String(value));
+          e.currentTarget.select();
+        }}
+        onChange={(e) => {
+          const nextRaw = e.target.value;
+          setDraft(nextRaw);
+          if (nextRaw.trim() === '') return;
+          const parsed = Math.trunc(Number(nextRaw));
+          if (Number.isFinite(parsed) && parsed >= 1) {
+            onSetQty(parsed);
+          }
+        }}
+        onBlur={commitDraft}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.currentTarget.blur();
+          } else if (e.key === 'Escape') {
+            setDraft(String(value));
+            setFocused(false);
+            e.currentTarget.blur();
+          }
+        }}
+        className="h-7 w-10 min-w-[34px] border-x border-teal-200/80 bg-white px-1 text-center text-xs font-bold tabular-nums text-teal-900 focus:bg-teal-50/50 focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+      />
+      <button
+        type="button"
+        disabled={disableIncrement}
+        onClick={onIncrement}
+        aria-label={`Increase ${medicineName} quantity`}
+        className="flex h-7 w-7 items-center justify-center text-teal-800 hover:bg-teal-50 active:bg-teal-100 disabled:opacity-40"
+      >
+        <Plus className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
 function parseCustomerSearchSeed(raw: string): { name?: string; phone?: string } {
   const trimmed = raw.trim();
   if (!trimmed) return {};
@@ -366,7 +458,7 @@ export function CustomerCombobox({
                   : undefined,
               width: Math.min(Math.max(rect.width, 280), window.innerWidth - 16),
             }}
-            className="z-50 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
+            className="z-[60] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
           >
             <div className="border-b border-slate-100 p-2">
               <div className="relative">

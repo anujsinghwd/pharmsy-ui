@@ -210,6 +210,9 @@ export interface Customer {
   openingBalance: number;
   currentBalance: number;
   isDefaultCash: boolean;
+  hasAadhaar?: boolean;
+  aadhaarLast4?: string | null;
+  aadhaarMasked?: string | null;
   isActive: boolean;
   createdAt?: string;
 }

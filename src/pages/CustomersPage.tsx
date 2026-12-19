@@ -148,6 +148,11 @@ export function CustomersPage() {
                         {c.phone ?? 'No phone'}
                         {c.email ? ` · ${c.email}` : ''}
                       </div>
+                      {c.aadhaarMasked && (
+                        <div className="mt-1 inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600">
+                          ID: {c.aadhaarMasked}
+                        </div>
+                      )}
                     </div>
                     <div className="text-right shrink-0">
                       <div className="font-bold tabular-nums text-slate-900">
@@ -261,6 +266,11 @@ export function CustomersPage() {
                     <div className="text-[11px] text-slate-400 truncate max-w-[240px]">
                       {c.address ?? '—'}
                     </div>
+                    {c.aadhaarMasked && (
+                      <div className="mt-0.5 font-mono text-[10px] text-slate-500">
+                        Aadhaar: {c.aadhaarMasked}
+                      </div>
+                    )}
                   </td>
                   <td className="px-3 py-1.5">
                     <div className="text-slate-900">{c.phone ?? '—'}</div>

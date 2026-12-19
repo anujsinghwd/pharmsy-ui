@@ -50,6 +50,9 @@ export function CustomerLedgerDrawer({ customerId, onClose }: CustomerLedgerDraw
             {data && (
               <p className="text-xs text-slate-500">
                 {data.customer.phone ?? 'No mobile'}
+                {data.customer.aadhaarMasked
+                  ? ` · Aadhaar ${data.customer.aadhaarMasked}`
+                  : ''}
                 {data.customer.isCreditAllowed
                   ? ` · Credit Limit ${formatINR(Number(data.customer.creditLimit))}`
                   : ' · Cash Account'}

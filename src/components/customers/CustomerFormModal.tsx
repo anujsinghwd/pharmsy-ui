@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, ShieldCheck, X } from 'lucide-react';
 import { ApiError, apiFetch } from '../../lib/api';
 import type { Customer } from '../../types/pharmacy';
 
@@ -23,10 +23,16 @@ interface FormState {
   phone: string;
   email: string;
   address: string;
+  aadhaarNumber: string;
   defaultDiscountPct: string;
   isCreditAllowed: boolean;
   creditLimit: string;
   openingBalance: string;
+}
+
+function formatAadhaarInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 12);
+  return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
 }
 
 function toInitialState(
@@ -39,6 +45,7 @@ function toInitialState(
       phone: initialValues?.phone ?? '',
       email: '',
       address: '',
+      aadhaarNumber: '',
       defaultDiscountPct: '0',
       isCreditAllowed: Boolean(initialValues?.isCreditAllowed),
       creditLimit: '0',
@@ -50,6 +57,7 @@ function toInitialState(
     phone: c.phone ?? '',
     email: c.email ?? '',
     address: c.address ?? '',
+    aadhaarNumber: '',
     defaultDiscountPct: String(Number(c.defaultDiscountPct ?? 0)),
     isCreditAllowed: c.isCreditAllowed,
     creditLimit: String(Number(c.creditLimit ?? 0)),
@@ -71,17 +79,27 @@ export function CustomerFormModal({
     toInitialState(customer, initialValues),
   );
   const [showMoreFields, setShowMoreFields] = useState(!quickMode);
+  const [removeAadhaar, setRemoveAadhaar] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
   const focusPhoneInitially = Boolean(
     !isEdit && initialValues?.name && !initialValues?.phone,
   );
 
   const mutation = useMutation({
     mutationFn: () => {
+      const cleanedAadhaar = form.aadhaarNumber.replace(/\D/g, '');
+      const aadhaarPayload = removeAadhaar
+        ? { aadhaarNumber: null }
+        : cleanedAadhaar
+          ? { aadhaarNumber: cleanedAadhaar }
+          : {};
+
       const payload = {
         name: form.name.trim(),
         phone: form.phone,
         email: form.email,
         address: form.address,
+        ...aadhaarPayload,
         defaultDiscountPct: Number(form.defaultDiscountPct || 0),
         isCreditAllowed: isDefaultCash ? false : form.isCreditAllowed,
         creditLimit: form.isCreditAllowed && !isDefaultCash ? Number(form.creditLimit || 0) : 0,
@@ -117,7 +135,79 @@ export function CustomerFormModal({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const cleanedAadhaar = form.aadhaarNumber.replace(/\D/g, '');
+    if (!removeAadhaar && cleanedAadhaar && !/^[2-9]\d{11}$/.test(cleanedAadhaar)) {
+      setLocalError(
+        'Aadhaar number must be a valid 12-digit number (cannot start with 0 or 1).',
+      );
+      return;
+    }
+    setLocalError(null);
     mutation.mutate();
+  }
+
+  function renderAadhaarField(bgClass = 'bg-white') {
+    return (
+      <div className="sm:col-span-2">
+        <div className="flex items-center justify-between gap-2">
+          <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+            <span>Aadhaar Number (Optional)</span>
+            <span className="inline-flex items-center gap-0.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 border border-emerald-200/80">
+              <ShieldCheck className="h-3 w-3" />
+              Encrypted
+            </span>
+          </label>
+          {isEdit && customer?.hasAadhaar && !removeAadhaar && (
+            <button
+              type="button"
+              onClick={() => {
+                setRemoveAadhaar(true);
+                update('aadhaarNumber', '');
+                setLocalError(null);
+              }}
+              className="text-[11px] font-semibold text-rose-600 hover:text-rose-700"
+            >
+              Remove saved
+            </button>
+          )}
+          {removeAadhaar && (
+            <button
+              type="button"
+              onClick={() => setRemoveAadhaar(false)}
+              className="text-[11px] font-semibold text-teal-700 hover:text-teal-800"
+            >
+              Undo remove
+            </button>
+          )}
+        </div>
+        {removeAadhaar ? (
+          <div className="mt-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            Saved Aadhaar ({customer?.aadhaarMasked}) will be removed when you save.
+          </div>
+        ) : (
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={14}
+            value={form.aadhaarNumber}
+            onChange={(e) => {
+              update('aadhaarNumber', formatAadhaarInput(e.target.value));
+              if (localError) setLocalError(null);
+            }}
+            placeholder={
+              customer?.aadhaarMasked
+                ? `Saved: ${customer.aadhaarMasked} (leave blank to keep)`
+                : '2345 6789 0123'
+            }
+            className={`mt-1 w-full rounded-lg border border-slate-300 ${bgClass} px-3 py-2 font-mono text-sm tracking-wide focus:border-teal-600 focus:outline-none`}
+          />
+        )}
+        <span className="mt-1 block text-[11px] text-slate-400">
+          Stored encrypted (AES-256-GCM). Only the last 4 digits are displayed.
+        </span>
+      </div>
+    );
   }
 
   return (
@@ -252,6 +342,8 @@ export function CustomerFormModal({
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
                 />
               </div>
+
+              {renderAadhaarField('bg-white')}
             </>
           )}
 
@@ -304,7 +396,7 @@ export function CustomerFormModal({
                 <span>
                   {showMoreFields
                     ? 'Hide additional details'
-                    : 'Add email, address & opening balance (optional)'}
+                    : 'Add email, address, Aadhaar & opening balance (optional)'}
                 </span>
               </button>
 
@@ -344,16 +436,19 @@ export function CustomerFormModal({
                       className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
                     />
                   </div>
+
+                  {renderAadhaarField('bg-white')}
                 </div>
               )}
             </div>
           )}
 
-          {mutation.isError && (
+          {(localError || mutation.isError) && (
             <div className="sm:col-span-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-              {mutation.error instanceof ApiError
-                ? mutation.error.message
-                : 'Failed to save customer'}
+              {localError ??
+                (mutation.error instanceof ApiError
+                  ? mutation.error.message
+                  : 'Failed to save customer')}
             </div>
           )}
             </div>

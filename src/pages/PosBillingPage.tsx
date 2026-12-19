@@ -7,7 +7,6 @@ import {
   ChevronDown,
   ChevronUp,
   Eye,
-  Minus,
   Pencil,
   Plus,
   Printer,
@@ -17,6 +16,7 @@ import {
   ShoppingCart,
   Trash2,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ApiError, apiFetch } from '../lib/api';
@@ -31,6 +31,7 @@ import {
 } from '../components/customers/CustomerFormModal';
 import {
   BatchDropdown,
+  CatalogQtyStepper,
   CustomerCombobox,
   PaymentModeSelector,
   QtyStepper,
@@ -93,6 +94,8 @@ export function PosBillingPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [tab]);
   const [catalogCollapsed, setCatalogCollapsed] = useState(false);
+  const [cartModalOpen, setCartModalOpen] = useState(false);
+  const checkoutSectionRef = useRef<HTMLDivElement | null>(null);
   const [cartSearch, setCartSearch] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [customerId, setCustomerId] = useState('');
@@ -231,6 +234,67 @@ export function PosBillingPage() {
       return prev.map((line, i) =>
         i === targetIdx ? { ...line, qty: line.qty - 1 } : line,
       );
+    });
+  }
+
+  function setMedicineQtyFefo(medicine: Medicine, nextTotalQty: number) {
+    setErrorMsg(null);
+    setNotice(null);
+
+    if (nextTotalQty <= 0) {
+      setCart((prev) => prev.filter((line) => line.medicine.id !== medicine.id));
+      return;
+    }
+
+    setCart((prev) => {
+      const indices: number[] = [];
+      let currentTotal = 0;
+      prev.forEach((line, i) => {
+        if (line.medicine.id === medicine.id) {
+          indices.push(i);
+          currentTotal += line.qty;
+        }
+      });
+
+      if (indices.length === 0) {
+        const suggested = getEligibleBatches(medicine)[0];
+        if (!suggested) return prev;
+        return [
+          ...prev,
+          {
+            medicine,
+            batch: suggested,
+            isBaseUnit: false,
+            qty: nextTotalQty,
+            discountPct: 0,
+          },
+        ];
+      }
+
+      if (indices.length === 1) {
+        const targetIdx = indices[0]!;
+        return prev.map((line, i) =>
+          i === targetIdx ? { ...line, qty: nextTotalQty } : line,
+        );
+      }
+
+      // Multiple lines for the same medicine: adjust the last line, or consolidate if needed
+      const delta = nextTotalQty - currentTotal;
+      const lastIdx = indices[indices.length - 1]!;
+      const updatedLastQty = prev[lastIdx]!.qty + delta;
+      if (updatedLastQty >= 1) {
+        return prev.map((line, i) =>
+          i === lastIdx ? { ...line, qty: updatedLastQty } : line,
+        );
+      }
+
+      // If decreasing below what other lines hold, keep the first line at nextTotalQty
+      const firstIdx = indices[0]!;
+      return prev
+        .filter((line, i) => line.medicine.id !== medicine.id || i === firstIdx)
+        .map((line) =>
+          line.medicine.id === medicine.id ? { ...line, qty: nextTotalQty } : line,
+        );
     });
   }
 
@@ -481,7 +545,7 @@ export function PosBillingPage() {
       )}
 
       {tab === 'pos' ? (
-        <div className="grid grid-cols-1 gap-4 lg:flex-1 lg:min-h-0 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 pb-20 lg:pb-0 lg:flex-1 lg:min-h-0 lg:grid-cols-12">
           <div className="flex flex-col gap-3 lg:col-span-8 lg:h-full lg:min-h-0">
             {/* Step 1: Find & Add Medicine */}
             <div className="shrink-0 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs space-y-2.5">
@@ -557,7 +621,7 @@ export function PosBillingPage() {
               {!catalogCollapsed && (
                 <div
                   className={`overflow-y-auto pr-0.5 ${
-                    cart.length === 0 ? 'max-h-60 md:max-h-72' : 'max-h-48 md:max-h-56'
+                    cart.length === 0 ? 'max-h-[55dvh] lg:max-h-72' : 'max-h-[55dvh] lg:max-h-56'
                   }`}
                 >
                   {loadingMeds ? (
@@ -656,28 +720,14 @@ export function PosBillingPage() {
                               </div>
 
                               {inCartQty > 0 ? (
-                                <div className="inline-flex shrink-0 items-center rounded-lg border border-teal-300 bg-white shadow-2xs">
-                                  <button
-                                    type="button"
-                                    onClick={() => decrementMedicineFefo(med)}
-                                    aria-label={`Decrease ${med.name} quantity`}
-                                    className="flex h-7 w-7 items-center justify-center rounded-l-lg text-teal-800 hover:bg-teal-50"
-                                  >
-                                    <Minus className="h-3.5 w-3.5" />
-                                  </button>
-                                  <span className="min-w-[24px] text-center text-xs font-bold tabular-nums text-teal-900">
-                                    {inCartQty}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    disabled={!fefoBatch}
-                                    onClick={() => addMedicineFefo(med)}
-                                    aria-label={`Increase ${med.name} quantity`}
-                                    className="flex h-7 w-7 items-center justify-center rounded-r-lg text-teal-800 hover:bg-teal-50 disabled:opacity-40"
-                                  >
-                                    <Plus className="h-3.5 w-3.5" />
-                                  </button>
-                                </div>
+                                <CatalogQtyStepper
+                                  value={inCartQty}
+                                  medicineName={med.name}
+                                  disableIncrement={!fefoBatch}
+                                  onDecrement={() => decrementMedicineFefo(med)}
+                                  onIncrement={() => addMedicineFefo(med)}
+                                  onSetQty={(nextQty) => setMedicineQtyFefo(med, nextQty)}
+                                />
                               ) : (
                                 <button
                                   type="button"
@@ -699,8 +749,8 @@ export function PosBillingPage() {
               )}
             </div>
 
-            {/* Step 2: Review & Adjust Cart */}
-            <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs lg:flex-1 lg:min-h-0">
+            {/* Step 2: Review & Adjust Cart (Desktop inline; Mobile opens full-screen modal via floating button) */}
+            <div className="hidden lg:flex lg:flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs lg:flex-1 lg:min-h-0">
               <div className="flex min-h-[44px] shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/70 px-3.5 py-2">
                 <div className="flex items-center gap-2">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-teal-700 text-[11px] font-bold text-white">
@@ -1028,7 +1078,10 @@ export function PosBillingPage() {
             </div>
           </div>
 
-          <div className="lg:col-span-4 lg:h-full lg:min-h-0 lg:overflow-y-auto">
+          <div
+            ref={checkoutSectionRef}
+            className="lg:col-span-4 lg:h-full lg:min-h-0 lg:overflow-y-auto scroll-mt-3"
+          >
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
               <div className="flex items-center gap-2">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-teal-700 text-[11px] font-bold text-white">
@@ -1676,6 +1729,264 @@ export function PosBillingPage() {
             <PaginationControls
               {...toPaginationControlsProps(salesReturnsRes, returnsPage.setPage)}
             />
+          </div>
+        </div>
+      )}
+
+      {tab === 'pos' && (
+        <button
+          type="button"
+          onClick={() => setCartModalOpen(true)}
+          aria-label={`Open cart (${cart.length} items)`}
+          className={`fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold shadow-lg transition active:scale-[0.98] lg:hidden print:hidden ${
+            cart.length > 0
+              ? 'bg-teal-700 text-white shadow-teal-900/25 hover:bg-teal-800'
+              : 'border border-slate-300 bg-white text-slate-700 shadow-slate-900/10 hover:bg-slate-50'
+          }`}
+        >
+          <span className="relative flex items-center">
+            <ShoppingCart className="h-4 w-4" />
+            {hasStockViolation && (
+              <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-teal-700" />
+            )}
+          </span>
+          {cart.length > 0 ? (
+            <>
+              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-white/20 px-1.5 text-[11px] font-bold tabular-nums text-white">
+                {cart.length}
+              </span>
+              <span className="tabular-nums">{formatINR(totals.grandTotal)}</span>
+            </>
+          ) : (
+            <span>Cart (0)</span>
+          )}
+        </button>
+      )}
+
+      {cartModalOpen && tab === 'pos' && (
+        <div className="fixed inset-0 z-50 flex flex-col bg-white lg:hidden print:hidden">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-slate-900 truncate">
+                Review &amp; Adjust Cart
+              </h2>
+              <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                {cart.length} {cart.length === 1 ? 'item' : 'items'} · {totalBaseUnitsInCart} base units
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCartModalOpen(false)}
+              aria-label="Close cart review"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {cart.length > 0 && (
+            <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 bg-slate-50/80 px-4 py-2.5">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={cartSearch}
+                  onChange={(e) => setCartSearch(e.target.value)}
+                  placeholder="Filter cart items..."
+                  className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-8 pr-2.5 text-xs focus:border-teal-600 focus:outline-none"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCart([]);
+                  setCartSearch('');
+                }}
+                className="shrink-0 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-white">
+            {cart.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                  <ShoppingCart className="h-6 w-6" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-slate-800">Your cart is empty</p>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Search or tap + Add in Find &amp; Add Medicine to start a bill.
+                  </p>
+                </div>
+              </div>
+            ) : indexedCart.length === 0 ? (
+              <div className="flex h-48 items-center justify-center px-4 text-center text-xs text-slate-400">
+                No cart items match "{cartSearch}".
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {indexedCart.map(({ line, index: idx }) => {
+                  const eligibleBatches = getEligibleBatches(line.medicine);
+                  const baseUnits = line.isBaseUnit
+                    ? line.qty
+                    : line.qty * line.medicine.conversionFactor;
+                  const exceedsStock = baseUnits > line.batch.availableQtyBaseUnits;
+                  const unitPrice =
+                    Number(line.batch.sellingPrice) /
+                    Math.max(1, line.medicine.conversionFactor);
+                  const displayRate = line.isBaseUnit
+                    ? unitPrice
+                    : Number(line.batch.sellingPrice);
+                  const lineNet =
+                    baseUnits *
+                    unitPrice *
+                    (1 - line.discountPct / 100) *
+                    (1 + Number(line.medicine.gstRate) / 100);
+
+                  return (
+                    <div
+                      key={`modal-${line.medicine.id}-${idx}`}
+                      className={`p-4 space-y-2.5 text-xs ${
+                        exceedsStock ? 'bg-rose-50/50' : ''
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900 truncate">
+                            <span className="mr-1.5 font-mono text-[11px] text-slate-400">
+                              #{idx + 1}
+                            </span>
+                            {line.medicine.name}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-slate-500">
+                            {line.medicine.code} · Rate {formatINR(displayRate)} · GST{' '}
+                            {Number(line.medicine.gstRate)}%
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCart((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          title="Remove line"
+                          aria-label={`Remove ${line.medicine.name}`}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <BatchDropdown
+                          batches={eligibleBatches}
+                          selectedBatch={line.batch}
+                          baseUnit={line.medicine.baseUnit}
+                          sellingUnit={line.medicine.sellingUnit}
+                          onSelect={(nextBatch) =>
+                            setCart((prev) =>
+                              prev.map((c, i) =>
+                                i === idx ? { ...c, batch: nextBatch } : c,
+                              ),
+                            )
+                          }
+                        />
+                        {exceedsStock && (
+                          <span className="text-[11px] font-medium text-rose-600">
+                            Max {line.batch.availableQtyBaseUnits} {line.medicine.baseUnit}s
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-12 items-center gap-2 pt-0.5">
+                        <div className="col-span-4">
+                          <UnitPillToggle
+                            sellingUnit={line.medicine.sellingUnit}
+                            baseUnit={line.medicine.baseUnit}
+                            conversionFactor={line.medicine.conversionFactor}
+                            isBaseUnit={line.isBaseUnit}
+                            onChange={(isBaseUnit) =>
+                              setCart((prev) =>
+                                prev.map((c, i) =>
+                                  i === idx ? { ...c, isBaseUnit } : c,
+                                ),
+                              )
+                            }
+                          />
+                        </div>
+                        <div className="col-span-4">
+                          <QtyStepper
+                            value={line.qty}
+                            onChange={(qty) =>
+                              setCart((prev) =>
+                                prev.map((c, i) => (i === idx ? { ...c, qty } : c)),
+                              )
+                            }
+                          />
+                        </div>
+                        <div className="col-span-4 flex items-center justify-end gap-1.5">
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            aria-label="Item discount percent"
+                            value={line.discountPct}
+                            onChange={(e) => {
+                              const discountPct = Math.min(
+                                100,
+                                Math.max(0, Number(e.target.value)),
+                              );
+                              setCart((prev) =>
+                                prev.map((c, i) =>
+                                  i === idx ? { ...c, discountPct } : c,
+                                ),
+                              );
+                            }}
+                            className="h-7 w-11 rounded-md border border-slate-200 px-1 text-right text-xs tabular-nums focus:border-teal-600 focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                          />
+                          <span className="font-bold tabular-nums text-slate-900">
+                            {formatINR(lineNet)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(15,23,42,0.05)]">
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium text-slate-500">Grand Total</div>
+              <div className="text-base font-bold tabular-nums text-slate-900">
+                {formatINR(totals.grandTotal)}
+              </div>
+              {hasStockViolation && (
+                <div className="text-[10px] font-semibold text-rose-600">
+                  Adjust qty exceeding stock
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setCartModalOpen(false);
+                if (cart.length > 0) {
+                  setTimeout(() => {
+                    checkoutSectionRef.current?.scrollIntoView({
+                      behavior: 'smooth',
+                      block: 'start',
+                    });
+                  }, 50);
+                }
+              }}
+              className="shrink-0 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-teal-800"
+            >
+              {cart.length > 0 ? 'Done & Checkout' : 'Add Medicines'}
+            </button>
           </div>
         </div>
       )}
