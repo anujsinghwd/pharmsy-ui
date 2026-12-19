@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Minus, Plus, Search } from 'lucide-react';
+import { Check, ChevronDown, Minus, Plus, Search, UserPlus } from 'lucide-react';
 import { formatINR, formatShortDate } from '../../lib/format';
 import type { Customer, MedicineBatch, PaymentMode } from '../../types/pharmacy';
 
@@ -271,16 +271,28 @@ export function QtyStepper({ value, onChange }: QtyStepperProps) {
   );
 }
 
+function parseCustomerSearchSeed(raw: string): { name?: string; phone?: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) return {};
+  const digits = trimmed.replace(/\D/g, '');
+  if (/^[\d+\s()-]+$/.test(trimmed) && digits.length >= 3) {
+    return { phone: trimmed };
+  }
+  return { name: trimmed };
+}
+
 interface CustomerComboboxProps {
   customers: Customer[];
   selectedCustomer?: Customer;
   onSelect: (customerId: string) => void;
+  onCreateNew?: (seed?: { name?: string; phone?: string }) => void;
 }
 
 export function CustomerCombobox({
   customers,
   selectedCustomer,
   onSelect,
+  onCreateNew,
 }: CustomerComboboxProps) {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
@@ -364,6 +376,19 @@ export function CustomerCombobox({
                   autoFocus
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === 'Enter' &&
+                      filtered.length === 0 &&
+                      filter.trim() &&
+                      onCreateNew
+                    ) {
+                      e.preventDefault();
+                      const seed = parseCustomerSearchSeed(filter);
+                      setOpen(false);
+                      onCreateNew(seed);
+                    }
+                  }}
                   placeholder="Search customer by name or phone..."
                   className="w-full rounded-md border border-slate-200 py-1.5 pl-8 pr-2 text-xs focus:border-teal-600 focus:outline-none"
                 />
@@ -371,8 +396,26 @@ export function CustomerCombobox({
             </div>
             <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 p-1">
               {filtered.length === 0 ? (
-                <div className="py-4 text-center text-xs text-slate-400">
-                  No customers match "{filter}"
+                <div className="px-2 py-4 text-center space-y-2">
+                  <div className="text-xs text-slate-500">
+                    No customers match "{filter}"
+                  </div>
+                  {onCreateNew && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const seed = parseCustomerSearchSeed(filter);
+                        setOpen(false);
+                        onCreateNew(seed);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-800"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" />
+                      <span className="truncate max-w-[210px]">
+                        Add "{filter.trim()}" as new customer
+                      </span>
+                    </button>
+                  )}
                 </div>
               ) : (
                 filtered.map((c) => {
@@ -408,6 +451,26 @@ export function CustomerCombobox({
                 })
               )}
             </div>
+            {onCreateNew && filtered.length > 0 && (
+              <div className="border-t border-slate-100 bg-slate-50/80 p-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const seed = parseCustomerSearchSeed(filter);
+                    setOpen(false);
+                    onCreateNew(seed);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-teal-700 transition-colors hover:bg-teal-50 hover:text-teal-800"
+                >
+                  <UserPlus className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    {filter.trim()
+                      ? `Add "${filter.trim()}" as new customer`
+                      : 'Add new customer'}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>,
           document.body,
         )}

@@ -16,6 +16,7 @@ import {
   Search,
   ShoppingCart,
   Trash2,
+  UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ApiError, apiFetch } from '../lib/api';
@@ -24,6 +25,10 @@ import { SaleInvoiceDrawer } from '../components/sales/SaleInvoiceDrawer';
 import { SalesReturnModal } from '../components/sales/SalesReturnModal';
 import { CancelSaleModal } from '../components/sales/CancelSaleModal';
 import { EditSaleModal } from '../components/sales/EditSaleModal';
+import {
+  CustomerFormModal,
+  type CustomerInitialValues,
+} from '../components/customers/CustomerFormModal';
 import {
   BatchDropdown,
   CustomerCombobox,
@@ -107,6 +112,9 @@ export function PosBillingPage() {
   );
   const [editingSale, setEditingSale] = useState<SaleInvoice | null>(null);
   const [cancellingSale, setCancellingSale] = useState<SaleInvoice | null>(null);
+  const [customerModalSeed, setCustomerModalSeed] =
+    useState<CustomerInitialValues | null>(null);
+  const [lastCreatedCustomer, setLastCreatedCustomer] = useState<Customer | null>(null);
 
   const { data: medicines = [], isLoading: loadingMeds } = useQuery({
     queryKey: ['medicines', query, false],
@@ -160,9 +168,14 @@ export function PosBillingPage() {
   const salesReturns = salesReturnsRes?.items ?? [];
 
   const selectedCustomer = useMemo(() => {
-    if (customerId) return customers.find((c) => c.id === customerId);
+    if (customerId) {
+      return (
+        customers.find((c) => c.id === customerId) ??
+        (lastCreatedCustomer?.id === customerId ? lastCreatedCustomer : undefined)
+      );
+    }
     return customers.find((c) => c.isDefaultCash);
-  }, [customers, customerId]);
+  }, [customers, customerId, lastCreatedCustomer]);
 
   function handleCustomerChange(nextId: string) {
     setCustomerId(nextId);
@@ -1027,11 +1040,24 @@ export function PosBillingPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-700">Customer</label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-[11px] font-semibold text-slate-700">
+                    Customer
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setCustomerModalSeed({})}
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-teal-700 transition-colors hover:bg-teal-50 hover:text-teal-800"
+                  >
+                    <UserPlus className="h-3 w-3" />
+                    <span>New Customer</span>
+                  </button>
+                </div>
                 <CustomerCombobox
                   customers={customers}
                   selectedCustomer={selectedCustomer}
                   onSelect={handleCustomerChange}
+                  onCreateNew={(seed) => setCustomerModalSeed(seed ?? {})}
                 />
               </div>
 
@@ -1130,14 +1156,26 @@ export function PosBillingPage() {
               )}
 
               {balanceDue > 0 && (
-                <div className="flex items-center gap-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800 border border-amber-200">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>
-                    Credit Balance Due: <strong>{formatINR(balanceDue)}</strong>{' '}
-                    {selectedCustomer?.isCreditAllowed
-                      ? `on ${selectedCustomer.name}`
-                      : '(requires a credit-enabled customer)'}
-                  </span>
+                <div className="flex items-start gap-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800 border border-amber-200">
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <div className="min-w-0">
+                    <span>
+                      Credit Balance Due: <strong>{formatINR(balanceDue)}</strong>{' '}
+                      {selectedCustomer?.isCreditAllowed
+                        ? `on ${selectedCustomer.name}`
+                        : '(requires a credit-enabled customer)'}
+                    </span>
+                    {!selectedCustomer?.isCreditAllowed && (
+                      <button
+                        type="button"
+                        onClick={() => setCustomerModalSeed({ isCreditAllowed: true })}
+                        className="mt-1 inline-flex items-center gap-1 font-semibold text-teal-800 underline underline-offset-2 hover:text-teal-950"
+                      >
+                        <UserPlus className="h-3 w-3" />
+                        Add credit customer
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -1670,6 +1708,25 @@ export function PosBillingPage() {
           invoice={cancellingSale}
           onClose={() => setCancellingSale(null)}
           onCancelled={(msg) => setNotice(msg)}
+        />
+      )}
+
+      {customerModalSeed && (
+        <CustomerFormModal
+          quickMode
+          initialValues={customerModalSeed}
+          onClose={() => setCustomerModalSeed(null)}
+          onSaved={(msg, saved) => {
+            if (saved) {
+              setLastCreatedCustomer(saved);
+              setCustomerId(saved.id);
+              setCustomerDiscountPct(Number(saved.defaultDiscountPct ?? 0));
+              setErrorMsg(null);
+              setNotice(`${msg} Selected for this bill.`);
+            } else {
+              setNotice(msg);
+            }
+          }}
         />
       )}
     </div>

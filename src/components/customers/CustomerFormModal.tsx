@@ -1,13 +1,21 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { X } from 'lucide-react';
+import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { ApiError, apiFetch } from '../../lib/api';
 import type { Customer } from '../../types/pharmacy';
 
+export interface CustomerInitialValues {
+  name?: string;
+  phone?: string;
+  isCreditAllowed?: boolean;
+}
+
 interface CustomerFormModalProps {
   customer?: Customer | null;
+  initialValues?: CustomerInitialValues;
+  quickMode?: boolean;
   onClose: () => void;
-  onSaved: (message: string) => void;
+  onSaved: (message: string, savedCustomer?: Customer) => void;
 }
 
 interface FormState {
@@ -21,15 +29,18 @@ interface FormState {
   openingBalance: string;
 }
 
-function toInitialState(c?: Customer | null): FormState {
+function toInitialState(
+  c?: Customer | null,
+  initialValues?: CustomerInitialValues,
+): FormState {
   if (!c) {
     return {
-      name: '',
-      phone: '',
+      name: initialValues?.name ?? '',
+      phone: initialValues?.phone ?? '',
       email: '',
       address: '',
       defaultDiscountPct: '0',
-      isCreditAllowed: false,
+      isCreditAllowed: Boolean(initialValues?.isCreditAllowed),
       creditLimit: '0',
       openingBalance: '0',
     };
@@ -48,13 +59,21 @@ function toInitialState(c?: Customer | null): FormState {
 
 export function CustomerFormModal({
   customer,
+  initialValues,
+  quickMode = false,
   onClose,
   onSaved,
 }: CustomerFormModalProps) {
   const isEdit = Boolean(customer);
   const isDefaultCash = Boolean(customer?.isDefaultCash);
   const queryClient = useQueryClient();
-  const [form, setForm] = useState<FormState>(() => toInitialState(customer));
+  const [form, setForm] = useState<FormState>(() =>
+    toInitialState(customer, initialValues),
+  );
+  const [showMoreFields, setShowMoreFields] = useState(!quickMode);
+  const focusPhoneInitially = Boolean(
+    !isEdit && initialValues?.name && !initialValues?.phone,
+  );
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -80,14 +99,15 @@ export function CustomerFormModal({
       });
     },
     onSuccess: async (saved) => {
-      await queryClient.invalidateQueries({ queryKey: ['customers'] });
-      await queryClient.invalidateQueries({ queryKey: ['customer-ledger', saved.id] });
       onSaved(
         isEdit
           ? `Updated customer "${saved.name}".`
           : `Registered customer "${saved.name}".`,
+        saved,
       );
       onClose();
+      await queryClient.invalidateQueries({ queryKey: ['customers'] });
+      await queryClient.invalidateQueries({ queryKey: ['customer-ledger', saved.id] });
     },
   });
 
@@ -106,10 +126,16 @@ export function CustomerFormModal({
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:py-4">
           <div className="min-w-0">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate">
-              {isEdit ? `Edit Customer — ${customer?.name}` : 'Register Customer'}
+              {isEdit
+                ? `Edit Customer — ${customer?.name}`
+                : quickMode
+                  ? 'Quick Add Customer'
+                  : 'Register Customer'}
             </h2>
             <p className="hidden sm:block mt-0.5 text-xs text-slate-500">
-              Configure contact details, default discount, and credit eligibility/limit.
+              {quickMode
+                ? 'Create a customer and select them for this bill right away.'
+                : 'Configure contact details, default discount, and credit eligibility/limit.'}
             </p>
           </div>
           <button
@@ -130,6 +156,7 @@ export function CustomerFormModal({
             <input
               type="text"
               required
+              autoFocus={!focusPhoneInitially}
               value={form.name}
               onChange={(e) => update('name', e.target.value)}
               placeholder="Meera Krishnan"
@@ -144,6 +171,7 @@ export function CustomerFormModal({
             <input
               type="tel"
               required={form.isCreditAllowed}
+              autoFocus={focusPhoneInitially}
               value={form.phone}
               onChange={(e) => update('phone', e.target.value)}
               placeholder="9900112233"
@@ -156,55 +184,76 @@ export function CustomerFormModal({
             )}
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">Email</label>
-            <input
-              type="email"
-              value={form.email}
-              onChange={(e) => update('email', e.target.value)}
-              placeholder="meera@example.com"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
-            />
-          </div>
+          {quickMode ? (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Default Discount (%)
+              </label>
+              <input
+                type="number"
+                step="0.5"
+                min={0}
+                max={50}
+                value={form.defaultDiscountPct}
+                onChange={(e) => update('defaultDiscountPct', e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+              />
+            </div>
+          ) : (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">Email</label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={(e) => update('email', e.target.value)}
+                placeholder="meera@example.com"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+              />
+            </div>
+          )}
 
-          <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700">Address</label>
-            <input
-              type="text"
-              value={form.address}
-              onChange={(e) => update('address', e.target.value)}
-              placeholder="12th Main, HAL 2nd Stage, Bengaluru"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
-            />
-          </div>
+          {!quickMode && (
+            <>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700">Address</label>
+                <input
+                  type="text"
+                  value={form.address}
+                  onChange={(e) => update('address', e.target.value)}
+                  placeholder="12th Main, HAL 2nd Stage, Bengaluru"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                />
+              </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              Default Discount (%)
-            </label>
-            <input
-              type="number"
-              step="0.5"
-              min={0}
-              max={50}
-              value={form.defaultDiscountPct}
-              onChange={(e) => update('defaultDiscountPct', e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
-            />
-          </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Default Discount (%)
+                </label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min={0}
+                  max={50}
+                  value={form.defaultDiscountPct}
+                  onChange={(e) => update('defaultDiscountPct', e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                />
+              </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700">
-              Opening Balance (₹)
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              value={form.openingBalance}
-              onChange={(e) => update('openingBalance', e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
-            />
-          </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Opening Balance (₹)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={form.openingBalance}
+                  onChange={(e) => update('openingBalance', e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                />
+              </div>
+            </>
+          )}
 
           {!isDefaultCash && (
             <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
@@ -240,6 +289,66 @@ export function CustomerFormModal({
             </div>
           )}
 
+          {quickMode && (
+            <div className="sm:col-span-2">
+              <button
+                type="button"
+                onClick={() => setShowMoreFields((v) => !v)}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-800"
+              >
+                {showMoreFields ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {showMoreFields
+                    ? 'Hide additional details'
+                    : 'Add email, address & opening balance (optional)'}
+                </span>
+              </button>
+
+              {showMoreFields && (
+                <div className="mt-3 grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">Email</label>
+                    <input
+                      type="email"
+                      value={form.email}
+                      onChange={(e) => update('email', e.target.value)}
+                      placeholder="meera@example.com"
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Opening Balance (₹)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={form.openingBalance}
+                      onChange={(e) => update('openingBalance', e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-semibold text-slate-700">Address</label>
+                    <input
+                      type="text"
+                      value={form.address}
+                      onChange={(e) => update('address', e.target.value)}
+                      placeholder="12th Main, HAL 2nd Stage, Bengaluru"
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {mutation.isError && (
             <div className="sm:col-span-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
               {mutation.error instanceof ApiError
@@ -267,7 +376,9 @@ export function CustomerFormModal({
                 ? 'Saving...'
                 : isEdit
                   ? 'Save Changes'
-                  : 'Register Customer'}
+                  : quickMode
+                    ? 'Save & Select Customer'
+                    : 'Register Customer'}
             </button>
           </div>
         </form>
