@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { Check, ChevronDown, Plus, Search, X } from 'lucide-react';
 
 export interface SearchableOption {
   id: string;
@@ -23,6 +23,8 @@ interface SearchableComboboxProps {
   maxVisibleRows?: number;
   size?: 'sm' | 'md';
   hasError?: boolean;
+  onCreateNew?: (query: string) => void;
+  createNewLabel?: string;
 }
 
 interface AnchorRect {
@@ -49,6 +51,8 @@ export function SearchableCombobox({
   maxVisibleRows = 5,
   size = 'md',
   hasError = false,
+  onCreateNew,
+  createNewLabel = 'Add new',
 }: SearchableComboboxProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -209,6 +213,19 @@ export function SearchableCombobox({
                   autoFocus
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === 'Enter' &&
+                      filtered.length === 0 &&
+                      query.trim() &&
+                      onCreateNew
+                    ) {
+                      e.preventDefault();
+                      const trimmed = query.trim();
+                      setOpen(false);
+                      onCreateNew(trimmed);
+                    }
+                  }}
                   placeholder={searchPlaceholder}
                   className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none"
                 />
@@ -236,8 +253,26 @@ export function SearchableCombobox({
               className="overflow-y-auto divide-y divide-slate-100 p-1"
             >
               {filtered.length === 0 ? (
-                <div className="py-5 text-center text-xs text-slate-400">
-                  {emptyText}
+                <div className="px-2 py-5 text-center space-y-2">
+                  <div className="text-xs text-slate-500">{emptyText}</div>
+                  {onCreateNew && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const trimmed = query.trim();
+                        setOpen(false);
+                        onCreateNew(trimmed);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-800"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span className="truncate max-w-[230px]">
+                        {query.trim()
+                          ? `${createNewLabel} "${query.trim()}"`
+                          : createNewLabel}
+                      </span>
+                    </button>
+                  )}
                 </div>
               ) : (
                 filtered.map((opt) => {
@@ -293,6 +328,27 @@ export function SearchableCombobox({
                 })
               )}
             </div>
+
+            {onCreateNew && filtered.length > 0 && (
+              <div className="border-t border-slate-100 bg-slate-50/80 p-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const trimmed = query.trim();
+                    setOpen(false);
+                    onCreateNew(trimmed);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-teal-700 transition-colors hover:bg-teal-50 hover:text-teal-800"
+                >
+                  <Plus className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    {query.trim()
+                      ? `${createNewLabel} "${query.trim()}"`
+                      : createNewLabel}
+                  </span>
+                </button>
+              </div>
+            )}
           </div>,
           document.body,
         )}

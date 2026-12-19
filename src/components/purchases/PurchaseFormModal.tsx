@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Plus, Trash2, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Plus, Trash2, X } from 'lucide-react';
 import { ApiError, apiFetch } from '../../lib/api';
 import { formatINR } from '../../lib/format';
 import {
   SearchableCombobox,
   type SearchableOption,
 } from '../common/SearchableCombobox';
+import { MedicineFormModal } from '../medicines/MedicineFormModal';
 import type { Medicine, PurchaseInvoice, Supplier } from '../../types/pharmacy';
 
 interface PurchaseFormModalProps {
@@ -77,6 +78,12 @@ export function PurchaseFormModal({
   const [reason, setReason] = useState('');
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [inlineNotice, setInlineNotice] = useState<string | null>(null);
+  const [createdMedicines, setCreatedMedicines] = useState<Medicine[]>([]);
+  const [medicineModalTarget, setMedicineModalTarget] = useState<{
+    rowIdx: number | null;
+    initialName?: string;
+  } | null>(null);
 
   const [lines, setLines] = useState<LineDraft[]>(() => {
     if (!purchase) return [emptyLine()];
@@ -95,9 +102,16 @@ export function PurchaseFormModal({
     }));
   });
 
+  const allMedicines = useMemo(() => {
+    const map = new Map<string, Medicine>();
+    for (const m of medicines) map.set(m.id, m);
+    for (const m of createdMedicines) map.set(m.id, m);
+    return Array.from(map.values());
+  }, [medicines, createdMedicines]);
+
   const medicineMap = useMemo(
-    () => new Map(medicines.map((m) => [m.id, m])),
-    [medicines],
+    () => new Map(allMedicines.map((m) => [m.id, m])),
+    [allMedicines],
   );
 
   const supplierOptions = useMemo<SearchableOption[]>(
@@ -118,7 +132,7 @@ export function PurchaseFormModal({
 
   const medicineOptions = useMemo<SearchableOption[]>(
     () =>
-      medicines.map((m) => ({
+      allMedicines.map((m) => ({
         id: m.id,
         title: m.name,
         code: m.code,
@@ -134,7 +148,7 @@ export function PurchaseFormModal({
         badgeTone: 'teal',
         keywords: `${m.brandName ?? ''} ${m.manufacturer ?? ''} ${m.barcode ?? ''} ${m.category ?? ''}`,
       })),
-    [medicines],
+    [allMedicines],
   );
 
   const summary = useMemo(() => {
@@ -244,6 +258,48 @@ export function PurchaseFormModal({
     });
   }
 
+  function handleMedicineCreated(msg: string, saved?: Medicine) {
+    if (!saved) {
+      setInlineNotice(msg);
+      return;
+    }
+
+    setCreatedMedicines((prev) =>
+      prev.some((m) => m.id === saved.id) ? prev : [...prev, saved],
+    );
+    setValidationError(null);
+    setDuplicateWarning(null);
+
+    const targetRowIdx = medicineModalTarget?.rowIdx ?? null;
+    if (targetRowIdx !== null) {
+      updateLine(targetRowIdx, {
+        medicineId: saved.id,
+        purchasePrice: String(Number(saved.defaultPurchasePrice)),
+        mrp: String(Number(saved.mrp)),
+        sellingPrice: String(Number(saved.defaultSellingPrice)),
+        gstRate: String(Number(saved.gstRate)),
+      });
+      setInlineNotice(`${msg} Selected in item row #${targetRowIdx + 1}.`);
+      return;
+    }
+
+    // Launched from "+ New Medicine" header button: fill first empty row or append a new row
+    const emptyIdx = lines.findIndex((l) => !l.medicineId);
+    if (emptyIdx !== -1) {
+      updateLine(emptyIdx, {
+        medicineId: saved.id,
+        purchasePrice: String(Number(saved.defaultPurchasePrice)),
+        mrp: String(Number(saved.mrp)),
+        sellingPrice: String(Number(saved.defaultSellingPrice)),
+        gstRate: String(Number(saved.gstRate)),
+      });
+      setInlineNotice(`${msg} Selected in item row #${emptyIdx + 1}.`);
+    } else {
+      setLines((prev) => [...prev, emptyLine(saved)]);
+      setInlineNotice(`${msg} Added as a new item row.`);
+    }
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setDuplicateWarning(null);
@@ -341,19 +397,46 @@ export function PurchaseFormModal({
           </div>
 
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Purchase Items ({lines.length})
               </h3>
-              <button
-                type="button"
-                onClick={() => setLines((prev) => [...prev, emptyLine(medicines[0])])}
-                className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add Medicine Row
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMedicineModalTarget({ rowIdx: null })}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Plus className="h-3.5 w-3.5 text-teal-700" />
+                  New Medicine
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLines((prev) => [...prev, emptyLine()])}
+                  className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Medicine Row
+                </button>
+              </div>
             </div>
+
+            {inlineNotice && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-xs text-teal-800">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  {inlineNotice}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setInlineNotice(null)}
+                  aria-label="Dismiss notice"
+                  className="rounded p-0.5 text-teal-700 hover:bg-teal-100"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
 
             <div className="space-y-3">
               {lines.map((line, idx) => {
@@ -382,6 +465,13 @@ export function PurchaseFormModal({
                           maxVisibleRows={5}
                           size="sm"
                           hasError={Boolean(validationError && !line.medicineId)}
+                          createNewLabel="Add new medicine"
+                          onCreateNew={(typedQuery) =>
+                            setMedicineModalTarget({
+                              rowIdx: idx,
+                              initialName: typedQuery || undefined,
+                            })
+                          }
                         />
                       </div>
 
@@ -655,6 +745,15 @@ export function PurchaseFormModal({
           </div>
         </form>
       </div>
+
+      {medicineModalTarget && (
+        <MedicineFormModal
+          initialName={medicineModalTarget.initialName}
+          zIndexClassName="z-[70]"
+          onClose={() => setMedicineModalTarget(null)}
+          onSaved={handleMedicineCreated}
+        />
+      )}
     </div>
   );
 }

@@ -6,8 +6,10 @@ import type { Medicine } from '../../types/pharmacy';
 
 interface MedicineFormModalProps {
   medicine?: Medicine | null;
+  initialName?: string;
+  zIndexClassName?: string;
   onClose: () => void;
-  onSaved: (message: string) => void;
+  onSaved: (message: string, savedMedicine?: Medicine) => void;
 }
 
 const DOSAGE_FORMS = [
@@ -63,11 +65,11 @@ interface FormState {
   minStockLevel: number;
 }
 
-function toInitialState(m?: Medicine | null): FormState {
+function toInitialState(m?: Medicine | null, initialName?: string): FormState {
   if (!m) {
     return {
       code: '',
-      name: '',
+      name: initialName ?? '',
       brandName: '',
       genericSalt: '',
       strength: '',
@@ -112,10 +114,18 @@ function toInitialState(m?: Medicine | null): FormState {
   };
 }
 
-export function MedicineFormModal({ medicine, onClose, onSaved }: MedicineFormModalProps) {
+export function MedicineFormModal({
+  medicine,
+  initialName,
+  zIndexClassName = 'z-50',
+  onClose,
+  onSaved,
+}: MedicineFormModalProps) {
   const isEdit = Boolean(medicine);
   const queryClient = useQueryClient();
-  const [form, setForm] = useState<FormState>(() => toInitialState(medicine));
+  const [form, setForm] = useState<FormState>(() =>
+    toInitialState(medicine, initialName),
+  );
 
   const mutation = useMutation({
     mutationFn: () => {
@@ -154,10 +164,13 @@ export function MedicineFormModal({ medicine, onClose, onSaved }: MedicineFormMo
       });
     },
     onSuccess: async (saved) => {
+      onSaved(
+        isEdit ? `Updated "${saved.name}".` : `Created "${saved.name}".`,
+        saved,
+      );
+      onClose();
       await queryClient.invalidateQueries({ queryKey: ['medicines'] });
       await queryClient.invalidateQueries({ queryKey: ['medicine-detail', saved.id] });
-      onSaved(isEdit ? `Updated "${saved.name}".` : `Created "${saved.name}".`);
-      onClose();
     },
   });
 
@@ -171,7 +184,9 @@ export function MedicineFormModal({ medicine, onClose, onSaved }: MedicineFormMo
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/45 p-0 sm:items-center sm:p-4">
+    <div
+      className={`fixed inset-0 ${zIndexClassName} flex items-stretch justify-center bg-slate-900/45 p-0 sm:items-center sm:p-4`}
+    >
       <div className="flex h-full w-full flex-col overflow-hidden bg-white sm:h-auto sm:max-h-[92dvh] sm:max-w-3xl sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-xl">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:py-4">
           <div className="min-w-0">
