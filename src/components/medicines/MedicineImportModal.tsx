@@ -369,23 +369,24 @@ export function MedicineImportModal({ onClose, onImported }: MedicineImportModal
 
   return (
     <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/45 p-0 sm:items-center sm:p-4">
-      <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white sm:h-auto sm:max-h-[92dvh] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-xl">
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-3 pt-safe sm:px-6 sm:py-4">
+      <div className="flex h-full w-full flex-col overflow-hidden bg-white sm:h-auto sm:max-h-[92dvh] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-xl">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:py-4">
           <div className="min-w-0">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
               <FileSpreadsheet className="h-5 w-5 text-teal-700 shrink-0" />
               <span className="truncate">Import Medicine Catalogue (Excel / CSV)</span>
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="hidden sm:block mt-0.5 text-xs text-slate-500">
               Upload spreadsheet, map columns, validate fields &amp; duplicates, preview rows, and import.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            aria-label="Close modal"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4 sm:h-5 sm:w-5" />
           </button>
         </div>
 
@@ -780,7 +781,7 @@ export function MedicineImportModal({ onClose, onImported }: MedicineImportModal
           )}
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 pb-safe sm:px-6">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(15,23,42,0.04)] sm:bg-slate-50 sm:px-6 sm:py-3 sm:shadow-none">
           <div>
             {(step === 'map' || step === 'preview') && (
               <button

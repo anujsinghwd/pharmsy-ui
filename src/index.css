@@ -10,6 +10,7 @@
   /* Prevent accidental horizontal page bounce on mobile while preserving internal table scroll */
   body {
     overflow-x: hidden;
+    background-color: #ffffff;
   }
 }
 
