@@ -26,6 +26,10 @@ import { SalesReturnModal } from '../components/sales/SalesReturnModal';
 import { CancelSaleModal } from '../components/sales/CancelSaleModal';
 import { EditSaleModal } from '../components/sales/EditSaleModal';
 import {
+  VariantPickerModal,
+  type BatchUnitQuantities,
+} from '../components/sales/VariantPickerModal';
+import {
   CustomerFormModal,
   type CustomerInitialValues,
 } from '../components/customers/CustomerFormModal';
@@ -118,6 +122,7 @@ export function PosBillingPage() {
   const [customerModalSeed, setCustomerModalSeed] =
     useState<CustomerInitialValues | null>(null);
   const [lastCreatedCustomer, setLastCreatedCustomer] = useState<Customer | null>(null);
+  const [variantMedicine, setVariantMedicine] = useState<Medicine | null>(null);
 
   const { data: medicines = [], isLoading: loadingMeds } = useQuery({
     queryKey: ['medicines', query, false],
@@ -186,6 +191,121 @@ export function PosBillingPage() {
     setCustomerDiscountPct(cust ? Number(cust.defaultDiscountPct) : 0);
   }
 
+  function saveMedicineBatchVariants(medicine: Medicine, payload: BatchUnitQuantities) {
+    const eligible = getEligibleBatches(medicine);
+    const batch = eligible.find((b) => b.id === payload.batchId);
+    if (!batch) return;
+
+    setErrorMsg(null);
+    setNotice(null);
+    setCart((prev) => {
+      const existingPack = prev.find(
+        (line) =>
+          line.medicine.id === medicine.id &&
+          line.batch.id === batch.id &&
+          !line.isBaseUnit,
+      );
+      const existingLoose = prev.find(
+        (line) =>
+          line.medicine.id === medicine.id &&
+          line.batch.id === batch.id &&
+          line.isBaseUnit,
+      );
+
+      // Remove existing pack/loose lines for this exact medicine + batch, then re-insert active ones
+      const remaining = prev.filter(
+        (line) => !(line.medicine.id === medicine.id && line.batch.id === batch.id),
+      );
+      const nextLines: CartLine[] = [];
+      if (payload.packQty > 0) {
+        nextLines.push({
+          medicine,
+          batch,
+          isBaseUnit: false,
+          qty: payload.packQty,
+          discountPct: existingPack?.discountPct ?? 0,
+        });
+      }
+      if (payload.looseQty > 0) {
+        nextLines.push({
+          medicine,
+          batch,
+          isBaseUnit: true,
+          qty: payload.looseQty,
+          discountPct: existingLoose?.discountPct ?? 0,
+        });
+      }
+      return [...remaining, ...nextLines];
+    });
+  }
+
+  function addMedicineVariant(
+    medicine: Medicine,
+    batch: MedicineBatch,
+    isBaseUnit: boolean,
+    qty = 1,
+  ) {
+    setErrorMsg(null);
+    setNotice(null);
+    setCart((prev) => {
+      const existingIdx = prev.findIndex(
+        (line) =>
+          line.medicine.id === medicine.id &&
+          line.batch.id === batch.id &&
+          line.isBaseUnit === isBaseUnit,
+      );
+      if (existingIdx >= 0) {
+        return prev.map((line, idx) =>
+          idx === existingIdx ? { ...line, qty: line.qty + qty } : line,
+        );
+      }
+      return [...prev, { medicine, batch, isBaseUnit, qty, discountPct: 0 }];
+    });
+  }
+
+  function handleCatalogAddClick(medicine: Medicine) {
+    const eligible = getEligibleBatches(medicine);
+    const suggested = eligible[0];
+    if (!suggested) {
+      setErrorMsg(`No non-expired in-stock batch available for "${medicine.name}".`);
+      return;
+    }
+
+    // Open variant picker when multiple units (pack vs loose) or multiple batches exist
+    if (medicine.conversionFactor > 1 || eligible.length > 1) {
+      setErrorMsg(null);
+      setVariantMedicine(medicine);
+      return;
+    }
+
+    addMedicineVariant(medicine, suggested, false, 1);
+  }
+
+  function incrementMedicineInCart(medicine: Medicine) {
+    setErrorMsg(null);
+    setNotice(null);
+    setCart((prev) => {
+      let targetIdx = -1;
+      for (let i = prev.length - 1; i >= 0; i -= 1) {
+        if (prev[i]?.medicine.id === medicine.id) {
+          targetIdx = i;
+          break;
+        }
+      }
+      if (targetIdx >= 0) {
+        return prev.map((line, i) =>
+          i === targetIdx ? { ...line, qty: line.qty + 1 } : line,
+        );
+      }
+      const suggested = getEligibleBatches(medicine)[0];
+      if (!suggested) return prev;
+      return [
+        ...prev,
+        { medicine, batch: suggested, isBaseUnit: false, qty: 1, discountPct: 0 },
+      ];
+    });
+  }
+
   // PRD 5.7: Automatically suggest earliest-expiring eligible (non-expired, in-stock) batch first
   function addMedicineFefo(medicine: Medicine) {
     const eligible = getEligibleBatches(medicine);
@@ -194,26 +314,7 @@ export function PosBillingPage() {
       setErrorMsg(`No non-expired in-stock batch available for "${medicine.name}".`);
       return;
     }
-
-    setErrorMsg(null);
-    setNotice(null);
-    setCart((prev) => {
-      const existingIdx = prev.findIndex(
-        (line) =>
-          line.medicine.id === medicine.id &&
-          line.batch.id === suggested.id &&
-          !line.isBaseUnit,
-      );
-      if (existingIdx >= 0) {
-        return prev.map((line, idx) =>
-          idx === existingIdx ? { ...line, qty: line.qty + 1 } : line,
-        );
-      }
-      return [
-        ...prev,
-        { medicine, batch: suggested, isBaseUnit: false, qty: 1, discountPct: 0 },
-      ];
-    });
+    addMedicineVariant(medicine, suggested, false, 1);
   }
 
   function decrementMedicineFefo(medicine: Medicine) {
@@ -322,10 +423,37 @@ export function PosBillingPage() {
     return medicines.filter((m) => getEligibleBatches(m).length > 0);
   }, [medicines, inStockOnly]);
 
-  const cartQtyByMedicine = useMemo(() => {
-    const map = new Map<string, number>();
+  const cartBreakdownByMedicine = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        lineCount: number;
+        totalQty: number;
+        packQty: number;
+        looseQty: number;
+        byBatch: Record<string, { packQty: number; looseQty: number }>;
+      }
+    >();
     for (const line of cart) {
-      map.set(line.medicine.id, (map.get(line.medicine.id) ?? 0) + line.qty);
+      let entry = map.get(line.medicine.id);
+      if (!entry) {
+        entry = { lineCount: 0, totalQty: 0, packQty: 0, looseQty: 0, byBatch: {} };
+        map.set(line.medicine.id, entry);
+      }
+      entry.lineCount += 1;
+      entry.totalQty += line.qty;
+      let batchEntry = entry.byBatch[line.batch.id];
+      if (!batchEntry) {
+        batchEntry = { packQty: 0, looseQty: 0 };
+        entry.byBatch[line.batch.id] = batchEntry;
+      }
+      if (line.isBaseUnit) {
+        entry.looseQty += line.qty;
+        batchEntry.looseQty += line.qty;
+      } else {
+        entry.packQty += line.qty;
+        batchEntry.packQty += line.qty;
+      }
     }
     return map;
   }, [cart]);
@@ -637,7 +765,21 @@ export function PosBillingPage() {
                       {filteredCatalog.map((med) => {
                         const eligible = getEligibleBatches(med);
                         const fefoBatch = eligible[0];
-                        const inCartQty = cartQtyByMedicine.get(med.id) ?? 0;
+                        const hasVariants = med.conversionFactor > 1 || eligible.length > 1;
+                        const breakdown = cartBreakdownByMedicine.get(med.id);
+                        const inCartQty = breakdown?.totalQty ?? 0;
+                        const breakdownParts: string[] = [];
+                        if (breakdown?.packQty) {
+                          breakdownParts.push(
+                            `${breakdown.packQty} ${med.sellingUnit}${breakdown.packQty === 1 ? '' : 's'}`,
+                          );
+                        }
+                        if (breakdown?.looseQty) {
+                          breakdownParts.push(
+                            `${breakdown.looseQty} ${med.baseUnit}${breakdown.looseQty === 1 ? '' : 's'}`,
+                          );
+                        }
+                        const breakdownLabel = breakdownParts.join(' + ');
                         const isLowStock =
                           fefoBatch &&
                           fefoBatch.availableQtyBaseUnits <= med.minStockLevel;
@@ -720,19 +862,44 @@ export function PosBillingPage() {
                               </div>
 
                               {inCartQty > 0 ? (
-                                <CatalogQtyStepper
-                                  value={inCartQty}
-                                  medicineName={med.name}
-                                  disableIncrement={!fefoBatch}
-                                  onDecrement={() => decrementMedicineFefo(med)}
-                                  onIncrement={() => addMedicineFefo(med)}
-                                  onSetQty={(nextQty) => setMedicineQtyFefo(med, nextQty)}
-                                />
+                                breakdown && breakdown.lineCount > 1 ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCatalogAddClick(med)}
+                                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-teal-600 bg-teal-50 px-2.5 py-1.5 text-[11px] font-bold text-teal-900 shadow-2xs transition hover:bg-teal-100"
+                                  >
+                                    <span className="truncate max-w-[140px]">
+                                      {breakdownLabel || `${inCartQty} in cart`}
+                                    </span>
+                                    <Pencil className="h-3 w-3 shrink-0 text-teal-700" />
+                                  </button>
+                                ) : (
+                                  <div className="flex shrink-0 items-center gap-1.5">
+                                    {hasVariants && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleCatalogAddClick(med)}
+                                        title={`Choose ${med.sellingUnit} & ${med.baseUnit} quantities`}
+                                        className="inline-flex h-7 items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 text-[10px] font-semibold text-teal-800 hover:bg-teal-100"
+                                      >
+                                        <span>Mix</span>
+                                      </button>
+                                    )}
+                                    <CatalogQtyStepper
+                                      value={inCartQty}
+                                      medicineName={med.name}
+                                      disableIncrement={!fefoBatch}
+                                      onDecrement={() => decrementMedicineFefo(med)}
+                                      onIncrement={() => incrementMedicineInCart(med)}
+                                      onSetQty={(nextQty) => setMedicineQtyFefo(med, nextQty)}
+                                    />
+                                  </div>
+                                )
                               ) : (
                                 <button
                                   type="button"
                                   disabled={!fefoBatch}
-                                  onClick={() => addMedicineFefo(med)}
+                                  onClick={() => handleCatalogAddClick(med)}
                                   className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-800 active:scale-[0.98] disabled:opacity-40"
                                 >
                                   <Plus className="h-3.5 w-3.5" />
@@ -2019,6 +2186,16 @@ export function PosBillingPage() {
           invoice={cancellingSale}
           onClose={() => setCancellingSale(null)}
           onCancelled={(msg) => setNotice(msg)}
+        />
+      )}
+
+      {variantMedicine && (
+        <VariantPickerModal
+          medicine={variantMedicine}
+          eligibleBatches={getEligibleBatches(variantMedicine)}
+          initialByBatch={cartBreakdownByMedicine.get(variantMedicine.id)?.byBatch}
+          onClose={() => setVariantMedicine(null)}
+          onSave={(payload) => saveMedicineBatchVariants(variantMedicine, payload)}
         />
       )}
 
