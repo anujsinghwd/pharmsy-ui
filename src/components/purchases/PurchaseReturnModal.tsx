@@ -7,7 +7,7 @@ import {
   SearchableCombobox,
   type SearchableOption,
 } from '../common/SearchableCombobox';
-import type { PurchaseInvoice, Supplier } from '../../types/pharmacy';
+import type { PurchaseInvoice, SupplierOption } from '../../types/pharmacy';
 
 interface PurchaseReturnModalProps {
   initialPurchase?: PurchaseInvoice | null;
@@ -53,8 +53,8 @@ export function PurchaseReturnModal({
   });
 
   const { data: suppliers = [] } = useQuery({
-    queryKey: ['suppliers', '', false],
-    queryFn: () => apiFetch<Supplier[]>('/suppliers'),
+    queryKey: ['supplier-options', 'full'],
+    queryFn: () => apiFetch<SupplierOption[]>('/suppliers/options'),
     enabled: !selectedPurchase,
   });
 
@@ -152,7 +152,7 @@ export function PurchaseReturnModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 lg:backdrop-blur-[4px] p-3 sm:p-4">
       <div className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xl">
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div>

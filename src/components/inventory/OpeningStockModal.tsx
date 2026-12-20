@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Info, Plus, Trash2, X } from 'lucide-react';
 import { ApiError, apiFetch } from '../../lib/api';
@@ -8,7 +8,13 @@ import {
   type SearchableOption,
 } from '../common/SearchableCombobox';
 import { MedicineFormModal } from '../medicines/MedicineFormModal';
-import type { Medicine, OpeningStockSaveResponse } from '../../types/pharmacy';
+import type {
+  Medicine,
+  OpeningStockMedicineOption,
+  OpeningStockSaveResponse,
+} from '../../types/pharmacy';
+
+const MEDICINE_SEARCH_LIMIT = 15;
 
 interface OpeningStockModalProps {
   onClose: () => void;
@@ -26,7 +32,24 @@ interface LineDraft {
   sellingPrice: string;
 }
 
-function emptyLine(med?: Medicine): LineDraft {
+function toOpeningStockOption(med: Medicine): OpeningStockMedicineOption {
+  return {
+    id: med.id,
+    code: med.code,
+    name: med.name,
+    genericSalt: med.genericSalt,
+    dosageForm: med.dosageForm,
+    baseUnit: med.baseUnit,
+    sellingUnit: med.sellingUnit,
+    conversionFactor: med.conversionFactor,
+    gstRate: Number(med.gstRate),
+    mrp: Number(med.mrp),
+    defaultPurchasePrice: Number(med.defaultPurchasePrice),
+    defaultSellingPrice: Number(med.defaultSellingPrice),
+  };
+}
+
+function emptyLine(med?: OpeningStockMedicineOption): LineDraft {
   return {
     medicineId: med?.id ?? '',
     batchNumber: '',
@@ -42,9 +65,28 @@ function emptyLine(med?: Medicine): LineDraft {
 export function OpeningStockModal({ onClose, onSaved }: OpeningStockModalProps) {
   const queryClient = useQueryClient();
 
-  const { data: medicines = [] } = useQuery({
-    queryKey: ['medicines', '', false],
-    queryFn: () => apiFetch<Medicine[]>('/medicines'),
+  const [medSearch, setMedSearch] = useState('');
+  const [debouncedMedSearch, setDebouncedMedSearch] = useState('');
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedMedSearch(medSearch.trim());
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [medSearch]);
+
+  const { data: medicines = [], isFetching: loadingMedicines } = useQuery({
+    queryKey: ['opening-stock-medicines', debouncedMedSearch],
+    queryFn: () => {
+      const params = new URLSearchParams({
+        limit: String(MEDICINE_SEARCH_LIMIT),
+      });
+      if (debouncedMedSearch) params.set('q', debouncedMedSearch);
+      return apiFetch<OpeningStockMedicineOption[]>(
+        `/inventory/opening-stock/medicines?${params.toString()}`,
+      );
+    },
+    placeholderData: (prev) => prev,
   });
 
   const [notes, setNotes] = useState('');
@@ -52,43 +94,45 @@ export function OpeningStockModal({ onClose, onSaved }: OpeningStockModalProps) 
   const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [inlineNotice, setInlineNotice] = useState<string | null>(null);
-  const [createdMedicines, setCreatedMedicines] = useState<Medicine[]>([]);
+  const [selectedMedicinesById, setSelectedMedicinesById] = useState<
+    Record<string, OpeningStockMedicineOption>
+  >({});
   const [medicineModalTarget, setMedicineModalTarget] = useState<{
     rowIdx: number | null;
     initialName?: string;
   } | null>(null);
 
   const allMedicines = useMemo(() => {
-    const map = new Map<string, Medicine>();
+    const map = new Map<string, OpeningStockMedicineOption>();
+    for (const m of Object.values(selectedMedicinesById)) map.set(m.id, m);
     for (const m of medicines) map.set(m.id, m);
-    for (const m of createdMedicines) map.set(m.id, m);
     return Array.from(map.values());
-  }, [medicines, createdMedicines]);
+  }, [medicines, selectedMedicinesById]);
 
   const medicineMap = useMemo(
     () => new Map(allMedicines.map((m) => [m.id, m])),
     [allMedicines],
   );
 
+  const toSearchOption = (m: OpeningStockMedicineOption): SearchableOption => ({
+    id: m.id,
+    title: m.name,
+    code: m.code,
+    subtitle: [
+      m.genericSalt,
+      m.dosageForm,
+      `1 ${m.sellingUnit} = ${m.conversionFactor} ${m.baseUnit}s`,
+      `MRP ${formatINR(Number(m.mrp))}`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    badge: `GST ${Number(m.gstRate)}%`,
+    badgeTone: 'teal',
+  });
+
   const medicineOptions = useMemo<SearchableOption[]>(
-    () =>
-      allMedicines.map((m) => ({
-        id: m.id,
-        title: m.name,
-        code: m.code,
-        subtitle: [
-          m.genericSalt,
-          m.dosageForm,
-          `1 ${m.sellingUnit} = ${m.conversionFactor} ${m.baseUnit}s`,
-          `MRP ${formatINR(Number(m.mrp))}`,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        badge: `GST ${Number(m.gstRate)}%`,
-        badgeTone: 'teal',
-        keywords: `${m.brandName ?? ''} ${m.manufacturer ?? ''} ${m.barcode ?? ''} ${m.category ?? ''}`,
-      })),
-    [allMedicines],
+    () => medicines.map(toSearchOption),
+    [medicines],
   );
 
   const summary = useMemo(() => {
@@ -115,6 +159,9 @@ export function OpeningStockModal({ onClose, onSaved }: OpeningStockModalProps) 
 
   function handleMedicineSelect(idx: number, medId: string) {
     const med = medicineMap.get(medId);
+    if (med) {
+      setSelectedMedicinesById((prev) => ({ ...prev, [med.id]: med }));
+    }
     updateLine(idx, {
       medicineId: medId,
       purchasePrice: med ? String(Number(med.defaultPurchasePrice)) : '',
@@ -128,16 +175,16 @@ export function OpeningStockModal({ onClose, onSaved }: OpeningStockModalProps) 
       setInlineNotice(msg);
       return;
     }
-    setCreatedMedicines((prev) =>
-      prev.some((m) => m.id === saved.id) ? prev : [...prev, saved],
-    );
+    const option = toOpeningStockOption(saved);
+    setSelectedMedicinesById((prev) => ({ ...prev, [option.id]: option }));
+    void queryClient.invalidateQueries({ queryKey: ['opening-stock-medicines'] });
     const targetRowIdx = medicineModalTarget?.rowIdx ?? null;
     if (targetRowIdx !== null) {
       updateLine(targetRowIdx, {
-        medicineId: saved.id,
-        purchasePrice: String(Number(saved.defaultPurchasePrice)),
-        mrp: String(Number(saved.mrp)),
-        sellingPrice: String(Number(saved.defaultSellingPrice)),
+        medicineId: option.id,
+        purchasePrice: String(Number(option.defaultPurchasePrice)),
+        mrp: String(Number(option.mrp)),
+        sellingPrice: String(Number(option.defaultSellingPrice)),
       });
       setInlineNotice(`${msg} Selected in row #${targetRowIdx + 1}.`);
       return;
@@ -145,14 +192,14 @@ export function OpeningStockModal({ onClose, onSaved }: OpeningStockModalProps) 
     const emptyIdx = lines.findIndex((l) => !l.medicineId);
     if (emptyIdx !== -1) {
       updateLine(emptyIdx, {
-        medicineId: saved.id,
-        purchasePrice: String(Number(saved.defaultPurchasePrice)),
-        mrp: String(Number(saved.mrp)),
-        sellingPrice: String(Number(saved.defaultSellingPrice)),
+        medicineId: option.id,
+        purchasePrice: String(Number(option.defaultPurchasePrice)),
+        mrp: String(Number(option.mrp)),
+        sellingPrice: String(Number(option.defaultSellingPrice)),
       });
       setInlineNotice(`${msg} Selected in row #${emptyIdx + 1}.`);
     } else {
-      setLines((prev) => [...prev, emptyLine(saved)]);
+      setLines((prev) => [...prev, emptyLine(option)]);
       setInlineNotice(`${msg} Added as a new row.`);
     }
   }
@@ -208,7 +255,7 @@ export function OpeningStockModal({ onClose, onSaved }: OpeningStockModalProps) 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/45 p-0 sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/45 lg:backdrop-blur-[4px] p-0 sm:items-center sm:p-4">
       <div className="flex h-full w-full flex-col overflow-hidden bg-white sm:h-auto sm:max-h-[92dvh] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-xl">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:py-4">
           <div className="min-w-0">
@@ -329,8 +376,16 @@ export function OpeningStockModal({ onClose, onSaved }: OpeningStockModalProps) 
                           </label>
                           <SearchableCombobox
                             options={medicineOptions}
+                            selectedOption={med ? toSearchOption(med) : null}
                             value={line.medicineId}
                             onChange={(nextId) => handleMedicineSelect(idx, nextId)}
+                            onSearchChange={setMedSearch}
+                            isLoading={loadingMedicines}
+                            limitHint={
+                              medicines.length >= MEDICINE_SEARCH_LIMIT
+                                ? `Top ${MEDICINE_SEARCH_LIMIT} · type to narrow`
+                                : 'Search by name, salt, code, or barcode'
+                            }
                             placeholder="Search & select medicine..."
                             searchPlaceholder="Search by medicine name, salt, code, or barcode..."
                             emptyText="No medicines match your search."

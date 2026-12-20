@@ -28,7 +28,7 @@ export function MedicinesPage() {
   const [editingMedicine, setEditingMedicine] = useState<Medicine | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
-  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [viewingMedicine, setViewingMedicine] = useState<Medicine | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const medicinesPage = useServerPagination(`${query}|${includeInactive}`);
@@ -61,8 +61,10 @@ export function MedicinesPage() {
           ? `Reactivated "${updated.name}".`
           : `Deactivated "${updated.name}".`,
       );
+      setViewingMedicine((prev) =>
+        prev && prev.id === updated.id ? { ...prev, isActive: updated.isActive } : prev,
+      );
       await queryClient.invalidateQueries({ queryKey: ['medicines'] });
-      await queryClient.invalidateQueries({ queryKey: ['medicine-detail', updated.id] });
     },
   });
 
@@ -199,7 +201,7 @@ export function MedicinesPage() {
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => setViewingId(m.id)}
+                        onClick={() => setViewingMedicine(m)}
                         title="View medicine details"
                         className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
                       >
@@ -322,7 +324,7 @@ export function MedicinesPage() {
                     <div className="inline-flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => setViewingId(m.id)}
+                        onClick={() => setViewingMedicine(m)}
                         title="View medicine details"
                         className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-100"
                       >
@@ -387,13 +389,13 @@ export function MedicinesPage() {
         />
       )}
 
-      {viewingId && (
+      {viewingMedicine && (
         <MedicineDetailDrawer
-          medicineId={viewingId}
+          medicine={viewingMedicine}
           canEdit={canEdit}
-          onClose={() => setViewingId(null)}
+          onClose={() => setViewingMedicine(null)}
           onEdit={(med) => {
-            setViewingId(null);
+            setViewingMedicine(null);
             setEditingMedicine(med);
           }}
           onToggleActive={(med) => toggleStatusMutation.mutate(med)}

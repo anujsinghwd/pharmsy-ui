@@ -25,6 +25,10 @@ interface SearchableComboboxProps {
   hasError?: boolean;
   onCreateNew?: (query: string) => void;
   createNewLabel?: string;
+  onSearchChange?: (query: string) => void;
+  isLoading?: boolean;
+  limitHint?: string;
+  selectedOption?: SearchableOption | null;
 }
 
 interface AnchorRect {
@@ -53,6 +57,10 @@ export function SearchableCombobox({
   hasError = false,
   onCreateNew,
   createNewLabel = 'Add new',
+  onSearchChange,
+  isLoading = false,
+  limitHint,
+  selectedOption = null,
 }: SearchableComboboxProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -61,11 +69,14 @@ export function SearchableCombobox({
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const selected = useMemo(
-    () => options.find((o) => o.id === value) ?? null,
-    [options, value],
+    () => options.find((o) => o.id === value) ?? (selectedOption?.id === value ? selectedOption : null),
+    [options, value, selectedOption],
   );
 
+  const isServerSearch = typeof onSearchChange === 'function';
+
   const filtered = useMemo(() => {
+    if (isServerSearch) return options;
     const q = query.trim().toLowerCase();
     if (!q) return options;
     return options.filter((o) => {
@@ -75,7 +86,12 @@ export function SearchableCombobox({
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [options, query]);
+  }, [options, query, isServerSearch]);
+
+  function updateQuery(next: string) {
+    setQuery(next);
+    onSearchChange?.(next);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -145,7 +161,7 @@ export function SearchableCombobox({
         ref={triggerRef}
         type="button"
         onClick={() => {
-          setQuery('');
+          updateQuery('');
           setOpen((v) => !v);
         }}
         className={`flex w-full items-center justify-between gap-2 rounded-lg border bg-white text-left transition-colors focus:outline-none focus:ring-2 ${triggerSizeClass} ${
@@ -212,7 +228,7 @@ export function SearchableCombobox({
                   type="text"
                   autoFocus
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => updateQuery(e.target.value)}
                   onKeyDown={(e) => {
                     if (
                       e.key === 'Enter' &&
@@ -232,7 +248,7 @@ export function SearchableCombobox({
                 {query && (
                   <button
                     type="button"
-                    onClick={() => setQuery('')}
+                    onClick={() => updateQuery('')}
                     aria-label="Clear search"
                     className="absolute right-2 top-1.5 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                   >
@@ -242,9 +258,13 @@ export function SearchableCombobox({
               </div>
               <div className="mt-1 flex items-center justify-between px-0.5 text-[10px] font-medium text-slate-500">
                 <span>
-                  Showing {filtered.length} of {options.length}
+                  {isServerSearch
+                    ? isLoading
+                      ? 'Searching...'
+                      : `Showing ${filtered.length} ${filtered.length === 1 ? 'result' : 'results'}`
+                    : `Showing ${filtered.length} of ${options.length}`}
                 </span>
-                <span>Scroll to view more</span>
+                <span>{limitHint ?? 'Scroll to view more'}</span>
               </div>
             </div>
 
@@ -252,7 +272,11 @@ export function SearchableCombobox({
               style={{ maxHeight: `${listMaxHeightPx}px` }}
               className="overflow-y-auto divide-y divide-slate-100 p-1"
             >
-              {filtered.length === 0 ? (
+              {isLoading && filtered.length === 0 ? (
+                <div className="px-2 py-5 text-center text-xs text-slate-500">
+                  Searching...
+                </div>
+              ) : filtered.length === 0 ? (
                 <div className="px-2 py-5 text-center space-y-2">
                   <div className="text-xs text-slate-500">{emptyText}</div>
                   {onCreateNew && (

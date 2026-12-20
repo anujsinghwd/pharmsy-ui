@@ -48,11 +48,11 @@ import {
   useServerPagination,
 } from '../hooks/usePagination';
 import type {
-  Customer,
   Medicine,
   MedicineBatch,
   PaginatedResponse,
   PaymentMode,
+  PosCustomer,
   SaleInvoice,
   SalesReturnRecord,
 } from '../types/pharmacy';
@@ -121,8 +121,18 @@ export function PosBillingPage() {
   const [cancellingSale, setCancellingSale] = useState<SaleInvoice | null>(null);
   const [customerModalSeed, setCustomerModalSeed] =
     useState<CustomerInitialValues | null>(null);
-  const [lastCreatedCustomer, setLastCreatedCustomer] = useState<Customer | null>(null);
+  const [selectedCustomerSnapshot, setSelectedCustomerSnapshot] =
+    useState<PosCustomer | null>(null);
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [debouncedCustomerSearch, setDebouncedCustomerSearch] = useState('');
   const [variantMedicine, setVariantMedicine] = useState<Medicine | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedCustomerSearch(customerSearch.trim());
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [customerSearch]);
 
   const trimmedQuery = query.trim();
   const hasSearchQuery = trimmedQuery.length > 0;
@@ -134,9 +144,15 @@ export function PosBillingPage() {
     enabled: tab === 'pos' && hasSearchQuery,
   });
 
-  const { data: customers = [] } = useQuery({
-    queryKey: ['customers', '', false],
-    queryFn: () => apiFetch<Customer[]>('/customers'),
+  const { data: customers = [], isFetching: loadingCustomers } = useQuery({
+    queryKey: ['pos-customers', debouncedCustomerSearch],
+    queryFn: () => {
+      const params = new URLSearchParams({ limit: '10' });
+      if (debouncedCustomerSearch) params.set('q', debouncedCustomerSearch);
+      return apiFetch<PosCustomer[]>(`/customers/pos-search?${params.toString()}`);
+    },
+    placeholderData: (prev) => prev,
+    enabled: tab === 'pos',
   });
 
   const salesPage = useServerPagination(`${tab}|${historyQuery}|${historyStatus}`);
@@ -180,16 +196,18 @@ export function PosBillingPage() {
     if (customerId) {
       return (
         customers.find((c) => c.id === customerId) ??
-        (lastCreatedCustomer?.id === customerId ? lastCreatedCustomer : undefined)
+        (selectedCustomerSnapshot?.id === customerId
+          ? selectedCustomerSnapshot
+          : undefined)
       );
     }
     return customers.find((c) => c.isDefaultCash);
-  }, [customers, customerId, lastCreatedCustomer]);
+  }, [customers, customerId, selectedCustomerSnapshot]);
 
-  function handleCustomerChange(nextId: string) {
-    setCustomerId(nextId);
-    const cust = customers.find((c) => c.id === nextId);
-    setCustomerDiscountPct(cust ? Number(cust.defaultDiscountPct) : 0);
+  function handleCustomerChange(cust: PosCustomer) {
+    setCustomerId(cust.id);
+    setSelectedCustomerSnapshot(cust);
+    setCustomerDiscountPct(Number(cust.defaultDiscountPct ?? 0));
   }
 
   function saveMedicineBatchVariants(medicine: Medicine, payload: BatchUnitQuantities) {
@@ -758,9 +776,22 @@ export function PosBillingPage() {
           : `Generated invoice ${invoice.invoiceNumber} (${formatINR(Number(invoice.totalAmount))}).`,
       );
       setViewingSaleId(invoice.id);
+      if (Number(invoice.balanceDue) > 0) {
+        setSelectedCustomerSnapshot((prev) =>
+          prev && prev.id === invoice.customerId
+            ? {
+                ...prev,
+                currentBalance: Number(
+                  (Number(prev.currentBalance) + Number(invoice.balanceDue)).toFixed(2),
+                ),
+              }
+            : prev,
+        );
+      }
       await queryClient.invalidateQueries({ queryKey: ['medicines'] });
       await queryClient.invalidateQueries({ queryKey: ['inventory-batches'] });
       await queryClient.invalidateQueries({ queryKey: ['sales'] });
+      await queryClient.invalidateQueries({ queryKey: ['pos-customers'] });
       await queryClient.invalidateQueries({ queryKey: ['customers'] });
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
@@ -857,6 +888,8 @@ export function PosBillingPage() {
               customers={customers}
               selectedCustomer={selectedCustomer}
               onSelect={handleCustomerChange}
+              onSearchChange={setCustomerSearch}
+              isLoading={loadingCustomers}
               onCreateNew={(seed) => setCustomerModalSeed(seed ?? {})}
             />
           </div>
@@ -954,11 +987,7 @@ export function PosBillingPage() {
               </div>
 
               {!catalogCollapsed && (
-                <div
-                  className={`h-[280px] overflow-y-auto overscroll-contain bg-white pr-0.5 space-y-2.5 lg:h-auto lg:max-h-56 ${
-                    showCatalogToggle ? 'block' : 'lg:hidden'
-                  }`}
-                >
+                <div className="h-[280px] overflow-y-auto overscroll-contain bg-white pr-0.5 space-y-2.5 lg:h-[224px]">
                   {hasSearchQuery && (
                     <div className="space-y-1.5">
                       {otherAddedMedicines.length > 0 && (
@@ -1365,6 +1394,8 @@ export function PosBillingPage() {
                   customers={customers}
                   selectedCustomer={selectedCustomer}
                   onSelect={handleCustomerChange}
+                  onSearchChange={setCustomerSearch}
+                  isLoading={loadingCustomers}
                   onCreateNew={(seed) => setCustomerModalSeed(seed ?? {})}
                 />
               </div>
@@ -2294,9 +2325,19 @@ export function PosBillingPage() {
           onClose={() => setCustomerModalSeed(null)}
           onSaved={(msg, saved) => {
             if (saved) {
-              setLastCreatedCustomer(saved);
-              setCustomerId(saved.id);
-              setCustomerDiscountPct(Number(saved.defaultDiscountPct ?? 0));
+              const snapshot: PosCustomer = {
+                id: saved.id,
+                name: saved.name,
+                phone: saved.phone,
+                defaultDiscountPct: Number(saved.defaultDiscountPct ?? 0),
+                isCreditAllowed: saved.isCreditAllowed,
+                creditLimit: Number(saved.creditLimit ?? 0),
+                currentBalance: Number(saved.currentBalance ?? 0),
+                isDefaultCash: saved.isDefaultCash,
+              };
+              setSelectedCustomerSnapshot(snapshot);
+              setCustomerId(snapshot.id);
+              setCustomerDiscountPct(snapshot.defaultDiscountPct);
               setErrorMsg(null);
               setNotice(`${msg} Selected for this bill.`);
             } else {

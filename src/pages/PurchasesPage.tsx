@@ -25,7 +25,8 @@ import type {
   PaginatedResponse,
   PurchaseInvoice,
   PurchaseReturnRecord,
-  Supplier,
+  PurchaseSummaryResponse,
+  SupplierMinimal,
 } from '../types/pharmacy';
 
 type PurchaseTab = 'invoices' | 'returns';
@@ -47,14 +48,16 @@ export function PurchasesPage() {
   const [returningPurchase, setReturningPurchase] = useState<
     PurchaseInvoice | null | undefined
   >(undefined);
+  const [loadingActionId, setLoadingActionId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const purchasesPage = useServerPagination(`${query}|${supplierFilter}|${tab}`);
   const returnsPage = useServerPagination(`${returnsQuery}|${tab}`);
 
   const { data: suppliers = [] } = useQuery({
-    queryKey: ['suppliers', '', false],
-    queryFn: () => apiFetch<Supplier[]>('/suppliers'),
+    queryKey: ['supplier-options', 'minimal'],
+    queryFn: () => apiFetch<SupplierMinimal[]>('/suppliers/options?minimal=true'),
   });
 
   const { data: purchasesRes, isLoading } = useQuery({
@@ -66,13 +69,33 @@ export function PurchasesPage() {
       });
       if (query.trim()) params.set('q', query.trim());
       if (supplierFilter) params.set('supplierId', supplierFilter);
-      return apiFetch<PaginatedResponse<PurchaseInvoice>>(
-        `/purchases?${params.toString()}`,
+      return apiFetch<PurchaseSummaryResponse>(
+        `/purchases/summary?${params.toString()}`,
       );
     },
     placeholderData: (prev) => prev,
     enabled: tab === 'invoices',
   });
+
+  async function openFullPurchaseAction(id: string, mode: 'edit' | 'return') {
+    setActionError(null);
+    setNotice(null);
+    setLoadingActionId(`${mode}:${id}`);
+    try {
+      const full = await apiFetch<PurchaseInvoice>(`/purchases/${id}`);
+      if (mode === 'edit') {
+        setEditingPurchase(full);
+      } else {
+        setReturningPurchase(full);
+      }
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Failed to load full purchase invoice.',
+      );
+    } finally {
+      setLoadingActionId(null);
+    }
+  }
 
   const { data: returnsRes, isLoading: loadingReturns } = useQuery({
     queryKey: ['purchase-returns', returnsQuery, returnsPage.page],
@@ -91,6 +114,7 @@ export function PurchasesPage() {
   });
 
   const purchases = purchasesRes?.items ?? [];
+  const purchaseSummary = purchasesRes?.summary;
   const purchaseReturns = returnsRes?.items ?? [];
 
   return (
@@ -138,6 +162,12 @@ export function PurchasesPage() {
         </div>
       )}
 
+      {actionError && (
+        <div className="shrink-0 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+          {actionError}
+        </div>
+      )}
+
       {tab === 'invoices' && (
         <>
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-2.5 shadow-xs">
@@ -179,6 +209,51 @@ export function PurchasesPage() {
               </button>
             )}
           </div>
+
+          {purchaseSummary && (
+            <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-5">
+              <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-2xs">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  Invoices
+                </div>
+                <div className="text-sm font-bold tabular-nums text-slate-900">
+                  {purchaseSummary.invoiceCount}
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-2xs">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  Total GST
+                </div>
+                <div className="text-sm font-bold tabular-nums text-slate-900">
+                  {formatINR(purchaseSummary.totalGst)}
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-2xs">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  Total Purchase
+                </div>
+                <div className="text-sm font-bold tabular-nums text-slate-900">
+                  {formatINR(purchaseSummary.totalAmount)}
+                </div>
+              </div>
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 shadow-2xs">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                  Paid
+                </div>
+                <div className="text-sm font-bold tabular-nums text-emerald-800">
+                  {formatINR(purchaseSummary.totalPaid)}
+                </div>
+              </div>
+              <div className="col-span-2 sm:col-span-1 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 shadow-2xs">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+                  Payable
+                </div>
+                <div className="text-sm font-bold tabular-nums text-amber-900">
+                  {formatINR(purchaseSummary.totalPayable)}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs lg:flex-1 lg:min-h-0">
             <div className="overflow-auto lg:flex-1 lg:min-h-0">
@@ -228,7 +303,7 @@ export function PurchasesPage() {
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
                         <div className="tabular-nums">
-                          {p.items.length} item(s) · GST {formatINR(Number(p.gstAmount))}
+                          {p.itemCount} item(s) · GST {formatINR(Number(p.gstAmount))}
                         </div>
                         <div className="flex items-center gap-1">
                           <button
@@ -243,23 +318,19 @@ export function PurchasesPage() {
                             <>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setNotice(null);
-                                  setReturningPurchase(p);
-                                }}
-                                className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                                disabled={loadingActionId === `return:${p.id}`}
+                                onClick={() => void openFullPurchaseAction(p.id, 'return')}
+                                className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                               >
                                 <RotateCcw className="h-3 w-3" />
                                 Return
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setNotice(null);
-                                  setEditingPurchase(p);
-                                }}
+                                disabled={loadingActionId === `edit:${p.id}`}
+                                onClick={() => void openFullPurchaseAction(p.id, 'edit')}
                                 title="Modify purchase invoice"
-                                className="rounded border border-slate-200 bg-white p-1 text-slate-600 hover:bg-slate-100"
+                                className="rounded border border-slate-200 bg-white p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-50"
                               >
                                 <Edit3 className="h-3 w-3" />
                               </button>
@@ -309,7 +380,7 @@ export function PurchasesPage() {
                       </td>
                       <td className="px-3 py-1.5 font-medium text-slate-900">{p.supplier.name}</td>
                       <td className="px-3 py-1.5 text-right text-slate-600">
-                        {p.items.length}
+                        {p.itemCount}
                       </td>
                       <td className="px-3 py-1.5 text-right text-slate-600">
                         {formatINR(Number(p.gstAmount))}
@@ -345,24 +416,20 @@ export function PurchasesPage() {
                             <>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setNotice(null);
-                                  setReturningPurchase(p);
-                                }}
+                                disabled={loadingActionId === `return:${p.id}`}
+                                onClick={() => void openFullPurchaseAction(p.id, 'return')}
                                 title="Return items to supplier"
-                                className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                                className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
                               >
                                 <RotateCcw className="h-3 w-3" />
                                 Return
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setNotice(null);
-                                  setEditingPurchase(p);
-                                }}
+                                disabled={loadingActionId === `edit:${p.id}`}
+                                onClick={() => void openFullPurchaseAction(p.id, 'edit')}
                                 title="Modify purchase invoice"
-                                className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-100"
+                                className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-100 disabled:opacity-50"
                               >
                                 <Edit3 className="h-3 w-3" />
                               </button>
@@ -411,6 +478,51 @@ export function PurchasesPage() {
               </button>
             )}
           </div>
+
+          {purchaseSummary && (
+            <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-5">
+              <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-2xs">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  Invoices
+                </div>
+                <div className="text-sm font-bold tabular-nums text-slate-900">
+                  {purchaseSummary.invoiceCount}
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-2xs">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  Total GST
+                </div>
+                <div className="text-sm font-bold tabular-nums text-slate-900">
+                  {formatINR(purchaseSummary.totalGst)}
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-2xs">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  Total Purchase
+                </div>
+                <div className="text-sm font-bold tabular-nums text-slate-900">
+                  {formatINR(purchaseSummary.totalAmount)}
+                </div>
+              </div>
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 shadow-2xs">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
+                  Paid
+                </div>
+                <div className="text-sm font-bold tabular-nums text-emerald-800">
+                  {formatINR(purchaseSummary.totalPaid)}
+                </div>
+              </div>
+              <div className="col-span-2 sm:col-span-1 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 shadow-2xs">
+                <div className="text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+                  Payable
+                </div>
+                <div className="text-sm font-bold tabular-nums text-amber-900">
+                  {formatINR(purchaseSummary.totalPayable)}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs lg:flex-1 lg:min-h-0">
             <div className="overflow-auto lg:flex-1 lg:min-h-0">

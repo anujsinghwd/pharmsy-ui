@@ -1,12 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
 import { Edit3, Power, X } from 'lucide-react';
-import { apiFetch } from '../../lib/api';
 import { formatINR, formatShortDate } from '../../lib/format';
 import type { Medicine } from '../../types/pharmacy';
-import { AppLoader } from '../common/AppLoader';
 
 interface MedicineDetailDrawerProps {
-  medicineId: string;
+  medicine: Medicine;
   canEdit: boolean;
   onClose: () => void;
   onEdit: (medicine: Medicine) => void;
@@ -14,31 +11,22 @@ interface MedicineDetailDrawerProps {
 }
 
 export function MedicineDetailDrawer({
-  medicineId,
+  medicine: med,
   canEdit,
   onClose,
   onEdit,
   onToggleActive,
 }: MedicineDetailDrawerProps) {
-  const { data: med, isLoading } = useQuery({
-    queryKey: ['medicine-detail', medicineId],
-    queryFn: () => apiFetch<Medicine>(`/medicines/${medicineId}`),
-  });
-
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/40">
+    <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/40 lg:backdrop-blur-[4px]">
       <div className="flex h-full w-full max-w-lg flex-col bg-white shadow-xl pt-safe pb-safe">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 sm:px-6 py-3 sm:py-4">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
-              {med?.name ?? 'Medicine Details'}
-            </h2>
-            {med && (
-              <p className="text-xs text-slate-500">
-                Code: <span className="font-mono">{med.code}</span> ·{' '}
-                {med.isActive ? 'Active' : 'Inactive'}
-              </p>
-            )}
+            <h2 className="text-base font-bold text-slate-900">{med.name}</h2>
+            <p className="text-xs text-slate-500">
+              Code: <span className="font-mono">{med.code}</span> ·{' '}
+              {med.isActive ? 'Active' : 'Inactive'}
+            </p>
           </div>
           <button
             type="button"
@@ -50,72 +38,64 @@ export function MedicineDetailDrawer({
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {isLoading || !med ? (
-            <div className="flex justify-center py-12">
-              <AppLoader label="Loading medicine details..." />
-            </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <DetailItem label="Brand Name" value={med.brandName} />
-                <DetailItem label="Generic Salt" value={med.genericSalt} />
-                <DetailItem label="Strength" value={med.strength} />
-                <DetailItem label="Dosage Form" value={med.dosageForm} />
-                <DetailItem label="Manufacturer" value={med.manufacturer} />
-                <DetailItem label="Category" value={med.category} />
-                <DetailItem label="Packing" value={med.packing} />
-                <DetailItem label="Schedule" value={med.scheduleClass} />
-                <DetailItem
-                  label="Unit Conversion"
-                  value={`1 ${med.sellingUnit} = ${med.conversionFactor} ${med.baseUnit}s`}
-                />
-                <DetailItem
-                  label="Min Stock Alert"
-                  value={`${med.minStockLevel} ${med.baseUnit}s`}
-                />
-                <DetailItem label="HSN / GST" value={`${med.hsn ?? '—'} · ${Number(med.gstRate)}%`} />
-                <DetailItem label="Barcode" value={med.barcode} mono />
-                <DetailItem label="MRP" value={formatINR(Number(med.mrp))} />
-                <DetailItem
-                  label="Purchase / Selling"
-                  value={`${formatINR(Number(med.defaultPurchasePrice))} / ${formatINR(Number(med.defaultSellingPrice))}`}
-                />
-              </div>
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <DetailItem label="Brand Name" value={med.brandName} />
+            <DetailItem label="Generic Salt" value={med.genericSalt} />
+            <DetailItem label="Strength" value={med.strength} />
+            <DetailItem label="Dosage Form" value={med.dosageForm} />
+            <DetailItem label="Manufacturer" value={med.manufacturer} />
+            <DetailItem label="Category" value={med.category} />
+            <DetailItem label="Packing" value={med.packing} />
+            <DetailItem label="Schedule" value={med.scheduleClass} />
+            <DetailItem
+              label="Unit Conversion"
+              value={`1 ${med.sellingUnit} = ${med.conversionFactor} ${med.baseUnit}s`}
+            />
+            <DetailItem
+              label="Min Stock Alert"
+              value={`${med.minStockLevel} ${med.baseUnit}s`}
+            />
+            <DetailItem label="HSN / GST" value={`${med.hsn ?? '—'} · ${Number(med.gstRate)}%`} />
+            <DetailItem label="Barcode" value={med.barcode} mono />
+            <DetailItem label="MRP" value={formatINR(Number(med.mrp))} />
+            <DetailItem
+              label="Purchase / Selling"
+              value={`${formatINR(Number(med.defaultPurchasePrice))} / ${formatINR(Number(med.defaultSellingPrice))}`}
+            />
+          </div>
 
-              <div className="border-t border-slate-200 pt-4">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-3">
-                  Batches ({med.batches?.length ?? 0})
-                </h3>
-                {!med.batches || med.batches.length === 0 ? (
-                  <p className="text-xs text-slate-400">No batches recorded yet.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {med.batches.map((b) => (
-                      <div
-                        key={b.id}
-                        className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs"
-                      >
-                        <div>
-                          <div className="font-mono font-semibold text-slate-900">
-                            {b.batchNumber}
-                          </div>
-                          <div className="text-slate-500">
-                            Exp: {formatShortDate(b.expiryDate)} · MRP {formatINR(Number(b.mrp))}
-                          </div>
-                        </div>
-                        <div className="text-right font-semibold text-slate-900">
-                          {b.availableQtyBaseUnits} {med.baseUnit}s
-                        </div>
+          <div className="border-t border-slate-200 pt-4">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-3">
+              Active In-Stock Batches ({med.batches?.length ?? 0})
+            </h3>
+            {!med.batches || med.batches.length === 0 ? (
+              <p className="text-xs text-slate-400">No active in-stock batches.</p>
+            ) : (
+              <div className="space-y-2">
+                {med.batches.map((b) => (
+                  <div
+                    key={b.id}
+                    className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <div className="font-mono font-semibold text-slate-900">
+                        {b.batchNumber}
                       </div>
-                    ))}
+                      <div className="text-slate-500">
+                        Exp: {formatShortDate(b.expiryDate)} · MRP {formatINR(Number(b.mrp))}
+                      </div>
+                    </div>
+                    <div className="text-right font-semibold text-slate-900">
+                      {b.availableQtyBaseUnits} {med.baseUnit}s
+                    </div>
                   </div>
-                )}
+                ))}
               </div>
-            </>
-          )}
+            )}
+          </div>
         </div>
 
-        {med && canEdit && (
+        {canEdit && (
           <div className="flex items-center justify-between border-t border-slate-200 px-6 py-4">
             <button
               type="button"

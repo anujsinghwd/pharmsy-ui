@@ -265,7 +265,7 @@ export function SuperAdminPharmacyModal({
   const badge = getSubscriptionBadgeProps(pharmacy.subscription.effectiveStatus);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/45">
+    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/45 lg:backdrop-blur-[4px]">
       <div className="flex h-full w-full max-w-2xl flex-col bg-white shadow-xl pt-safe pb-safe">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-6">

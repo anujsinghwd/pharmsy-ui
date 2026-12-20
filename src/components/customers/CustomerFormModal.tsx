@@ -125,6 +125,7 @@ export function CustomerFormModal({
       );
       onClose();
       await queryClient.invalidateQueries({ queryKey: ['customers'] });
+      await queryClient.invalidateQueries({ queryKey: ['pos-customers'] });
       await queryClient.invalidateQueries({ queryKey: ['customer-ledger', saved.id] });
     },
   });
@@ -211,7 +212,7 @@ export function CustomerFormModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/45 p-0 sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/45 lg:backdrop-blur-[4px] p-0 sm:items-center sm:p-4">
       <div className="flex h-full w-full flex-col overflow-hidden bg-white sm:h-auto sm:max-h-[92dvh] sm:max-w-xl sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-xl">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:py-4">
           <div className="min-w-0">
@@ -304,17 +305,6 @@ export function CustomerFormModal({
 
           {!quickMode && (
             <>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-700">Address</label>
-                <input
-                  type="text"
-                  value={form.address}
-                  onChange={(e) => update('address', e.target.value)}
-                  placeholder="12th Main, HAL 2nd Stage, Bengaluru"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
-                />
-              </div>
-
               <div>
                 <label className="block text-xs font-semibold text-slate-700">
                   Default Discount (%)
@@ -342,10 +332,21 @@ export function CustomerFormModal({
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
                 />
               </div>
-
-              {renderAadhaarField('bg-white')}
             </>
           )}
+
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-semibold text-slate-700">Address</label>
+            <input
+              type="text"
+              value={form.address}
+              onChange={(e) => update('address', e.target.value)}
+              placeholder="12th Main, HAL 2nd Stage, Bengaluru"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+            />
+          </div>
+
+          {renderAadhaarField('bg-white')}
 
           {!isDefaultCash && (
             <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
@@ -396,7 +397,7 @@ export function CustomerFormModal({
                 <span>
                   {showMoreFields
                     ? 'Hide additional details'
-                    : 'Add email, address, Aadhaar & opening balance (optional)'}
+                    : 'Add email & opening balance (optional)'}
                 </span>
               </button>
 
@@ -425,19 +426,6 @@ export function CustomerFormModal({
                       className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
                     />
                   </div>
-
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-semibold text-slate-700">Address</label>
-                    <input
-                      type="text"
-                      value={form.address}
-                      onChange={(e) => update('address', e.target.value)}
-                      placeholder="12th Main, HAL 2nd Stage, Bengaluru"
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
-                    />
-                  </div>
-
-                  {renderAadhaarField('bg-white')}
                 </div>
               )}
             </div>

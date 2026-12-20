@@ -40,7 +40,7 @@ export function SupplierLedgerDrawer({ supplierId, onClose }: SupplierLedgerDraw
   const controlsProps = toPaginationControlsProps(data?.pagination, ledgerPage.setPage);
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/40">
+    <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/40 lg:backdrop-blur-[4px]">
       <div className="flex h-full w-full max-w-3xl flex-col bg-white shadow-xl pt-safe pb-safe">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 sm:px-6 py-3 sm:py-4">
           <div>

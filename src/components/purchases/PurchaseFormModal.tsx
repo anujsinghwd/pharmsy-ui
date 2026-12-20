@@ -8,7 +8,7 @@ import {
   type SearchableOption,
 } from '../common/SearchableCombobox';
 import { MedicineFormModal } from '../medicines/MedicineFormModal';
-import type { Medicine, PurchaseInvoice, Supplier } from '../../types/pharmacy';
+import type { Medicine, PurchaseInvoice, SupplierOption } from '../../types/pharmacy';
 
 interface PurchaseFormModalProps {
   purchase?: PurchaseInvoice | null;
@@ -60,8 +60,8 @@ export function PurchaseFormModal({
   const queryClient = useQueryClient();
 
   const { data: suppliers = [] } = useQuery({
-    queryKey: ['suppliers', '', false],
-    queryFn: () => apiFetch<Supplier[]>('/suppliers'),
+    queryKey: ['supplier-options', 'full'],
+    queryFn: () => apiFetch<SupplierOption[]>('/suppliers/options'),
   });
 
   const { data: medicines = [] } = useQuery({
@@ -125,7 +125,6 @@ export function PurchaseFormModal({
             ? `Due ${formatINR(Number(s.currentBalance))}`
             : undefined,
         badgeTone: 'amber',
-        keywords: `${s.address ?? ''} ${s.email ?? ''}`,
       })),
     [suppliers],
   );
@@ -226,6 +225,7 @@ export function PurchaseFormModal({
       await queryClient.invalidateQueries({ queryKey: ['purchases'] });
       await queryClient.invalidateQueries({ queryKey: ['purchase-detail', saved.id] });
       await queryClient.invalidateQueries({ queryKey: ['suppliers'] });
+      await queryClient.invalidateQueries({ queryKey: ['supplier-options'] });
       await queryClient.invalidateQueries({ queryKey: ['inventory-batches'] });
       await queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       onSaved(
@@ -321,7 +321,7 @@ export function PurchaseFormModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/45 p-0 sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/45 lg:backdrop-blur-[4px] p-0 sm:items-center sm:p-4">
       <div className="flex h-full w-full flex-col overflow-hidden bg-white sm:h-auto sm:max-h-[92dvh] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-xl">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:py-4">
           <div className="min-w-0">

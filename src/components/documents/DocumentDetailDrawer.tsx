@@ -62,7 +62,7 @@ export function DocumentDetailDrawer({
   const isImage = doc.mimeType.startsWith('image/');
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/40">
+    <div className="fixed inset-0 z-40 flex justify-end bg-slate-900/40 lg:backdrop-blur-[4px]">
       <div className="flex h-full w-full max-w-xl flex-col bg-white shadow-xl pt-safe pb-safe">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
           <div className="min-w-0">

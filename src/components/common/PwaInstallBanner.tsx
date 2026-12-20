@@ -218,7 +218,7 @@ export function PwaInstallBanner() {
       {/* Step-by-step Instructions Modal (iOS Safari, Android fallback, or Desktop fallback) */}
       {showInstructions && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-3 sm:items-center print:hidden"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 lg:backdrop-blur-[4px] p-3 sm:items-center print:hidden"
           role="dialog"
           aria-modal="true"
           aria-label="How to install MedDesk"

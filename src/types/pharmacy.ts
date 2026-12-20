@@ -161,11 +161,11 @@ export interface SalesReturnRecord {
 
 export interface MedicineBatch {
   id: string;
-  medicineId: string;
+  medicineId?: string;
   batchNumber: string;
   mfgDate?: string | null;
   expiryDate: string;
-  purchasePrice: number;
+  purchasePrice?: number;
   mrp: number;
   sellingPrice: number;
   availableQtyBaseUnits: number;
@@ -198,6 +198,17 @@ export interface Medicine {
   minStockLevel: number;
   isActive: boolean;
   batches?: MedicineBatch[];
+}
+
+export interface PosCustomer {
+  id: string;
+  name: string;
+  phone?: string | null;
+  defaultDiscountPct: number;
+  isCreditAllowed: boolean;
+  creditLimit: number;
+  currentBalance: number;
+  isDefaultCash: boolean;
 }
 
 export interface Customer {
@@ -274,6 +285,41 @@ export interface CustomerLedgerResponse {
   }>;
 }
 
+export interface SupplierMinimal {
+  id: string;
+  name: string;
+}
+
+export interface SupplierOption {
+  id: string;
+  name: string;
+  contactPerson?: string | null;
+  phone: string;
+  gstin?: string | null;
+  currentBalance: number;
+}
+
+export interface PurchaseSummaryItem {
+  id: string;
+  invoiceDate: string;
+  supplierInvoiceNumber: string;
+  supplier: { id: string; name: string };
+  itemCount: number;
+  gstAmount: number;
+  totalAmount: number;
+  paymentStatus: 'PAID' | 'PARTIAL' | 'UNPAID';
+}
+
+export interface PurchaseSummaryResponse extends PaginatedResponse<PurchaseSummaryItem> {
+  summary: {
+    invoiceCount: number;
+    totalGst: number;
+    totalAmount: number;
+    totalPaid: number;
+    totalPayable: number;
+  };
+}
+
 export interface Supplier {
   id: string;
   name: string;
@@ -300,7 +346,13 @@ export interface SupplierStatementEntry {
 }
 
 export interface SupplierLedgerResponse {
-  supplier: Supplier;
+  supplier: {
+    id: string;
+    name: string;
+    phone: string;
+    gstin?: string | null;
+    isActive: boolean;
+  };
   summary: {
     openingBalance: number;
     totalPurchases: number;
@@ -322,13 +374,6 @@ export interface SupplierLedgerResponse {
     totalAmount: number;
     paidAmount: number;
     paymentStatus: string;
-  }>;
-  returns: Array<{
-    id: string;
-    returnNumber: string;
-    returnDate: string;
-    reason: string;
-    totalAmount: number;
   }>;
   payments: Array<{
     id: string;
@@ -435,6 +480,8 @@ export interface PurchaseReturnRecord {
 }
 
 export type BatchWithMedicine = MedicineBatch & {
+  medicineId: string;
+  purchasePrice: number;
   medicine: {
     id: string;
     name: string;
@@ -463,6 +510,21 @@ export interface MedicineStockSummary {
   nonSellableBaseUnits: number;
   stockValue: number;
   isLowStock: boolean;
+}
+
+export interface OpeningStockMedicineOption {
+  id: string;
+  code: string;
+  name: string;
+  genericSalt?: string | null;
+  dosageForm?: string | null;
+  baseUnit: string;
+  sellingUnit: string;
+  conversionFactor: number;
+  gstRate: number;
+  mrp: number;
+  defaultPurchasePrice: number;
+  defaultSellingPrice: number;
 }
 
 export interface OpeningStockSaveResponse {
@@ -607,9 +669,7 @@ export interface OpenInvoiceOption {
   invoiceNumber: string;
   invoiceDate: string;
   totalAmount: number;
-  paidAmount: number;
   balanceDue: number;
-  paymentStatus: string;
 }
 
 export interface PaymentRecord {
@@ -619,41 +679,26 @@ export interface PaymentRecord {
   supplierId?: string | null;
   mode: PaymentMode;
   amount: number;
-  allocatedAmount: number;
   unallocatedAmount: number;
   referenceNumber?: string | null;
   notes?: string | null;
   paymentDate: string;
   customer?: {
-    id: string;
     name: string;
-    phone?: string | null;
     currentBalance: number;
   } | null;
   supplier?: {
-    id: string;
     name: string;
-    phone?: string;
     currentBalance: number;
   } | null;
-  createdBy?: {
-    id: string;
-    fullName: string;
-  };
   allocations: Array<{
     id: string;
     allocatedAmount: number;
     saleInvoice?: {
-      id: string;
       invoiceNumber: string;
-      totalAmount: number;
-      balanceDue: number;
     } | null;
     purchaseInvoice?: {
-      id: string;
       supplierInvoiceNumber: string;
-      totalAmount: number;
-      paidAmount: number;
     } | null;
   }>;
 }

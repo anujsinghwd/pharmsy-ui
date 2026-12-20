@@ -149,7 +149,7 @@ export function EditSaleModal({ invoice, onClose, onSaved }: EditSaleModalProps)
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 lg:backdrop-blur-[4px] p-3 sm:p-4">
       <div className="flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-2xl border border-slate-200 bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-slate-100 px-4 sm:px-6 py-3 sm:py-4">
           <div className="flex items-center gap-2 text-teal-700">

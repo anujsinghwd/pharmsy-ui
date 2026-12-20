@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Minus, Plus, Search, UserPlus } from 'lucide-react';
 import { formatINR, formatShortDate } from '../../lib/format';
-import type { Customer, MedicineBatch, PaymentMode } from '../../types/pharmacy';
+import type { MedicineBatch, PaymentMode, PosCustomer } from '../../types/pharmacy';
 
 interface AnchorRect {
   top: number;
@@ -374,10 +374,12 @@ function parseCustomerSearchSeed(raw: string): { name?: string; phone?: string }
 }
 
 interface CustomerComboboxProps {
-  customers: Customer[];
-  selectedCustomer?: Customer;
-  onSelect: (customerId: string) => void;
+  customers: PosCustomer[];
+  selectedCustomer?: PosCustomer;
+  onSelect: (customer: PosCustomer) => void;
   onCreateNew?: (seed?: { name?: string; phone?: string }) => void;
+  onSearchChange?: (query: string) => void;
+  isLoading?: boolean;
 }
 
 export function CustomerCombobox({
@@ -385,12 +387,16 @@ export function CustomerCombobox({
   selectedCustomer,
   onSelect,
   onCreateNew,
+  onSearchChange,
+  isLoading = false,
 }: CustomerComboboxProps) {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
   const { triggerRef, menuRef, rect } = useFloatingDropdown(open, () => setOpen(false));
 
   const filtered = useMemo(() => {
+    // When parent performs server-side search, render the returned top results directly
+    if (onSearchChange) return customers;
     const q = filter.trim().toLowerCase();
     if (!q) return customers;
     return customers.filter(
@@ -398,7 +404,12 @@ export function CustomerCombobox({
         c.name.toLowerCase().includes(q) ||
         (c.phone ?? '').toLowerCase().includes(q),
     );
-  }, [customers, filter]);
+  }, [customers, filter, onSearchChange]);
+
+  function updateFilter(next: string) {
+    setFilter(next);
+    onSearchChange?.(next);
+  }
 
   return (
     <>
@@ -406,7 +417,7 @@ export function CustomerCombobox({
         ref={triggerRef}
         type="button"
         onClick={() => {
-          setFilter('');
+          updateFilter('');
           setOpen((v) => !v);
         }}
         className="mt-1 flex h-8 w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-2.5 text-left text-xs transition-colors hover:border-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
@@ -467,7 +478,7 @@ export function CustomerCombobox({
                   type="text"
                   autoFocus
                   value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
+                  onChange={(e) => updateFilter(e.target.value)}
                   onKeyDown={(e) => {
                     if (
                       e.key === 'Enter' &&
@@ -487,10 +498,16 @@ export function CustomerCombobox({
               </div>
             </div>
             <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 p-1">
-              {filtered.length === 0 ? (
+              {isLoading && filtered.length === 0 ? (
+                <div className="py-4 text-center text-xs text-slate-400">
+                  Searching customers...
+                </div>
+              ) : filtered.length === 0 ? (
                 <div className="px-2 py-4 text-center space-y-2">
                   <div className="text-xs text-slate-500">
-                    No customers match "{filter}"
+                    {filter.trim()
+                      ? `No customers match "${filter.trim()}"`
+                      : 'No customers found'}
                   </div>
                   {onCreateNew && (
                     <button
@@ -504,7 +521,9 @@ export function CustomerCombobox({
                     >
                       <UserPlus className="h-3.5 w-3.5" />
                       <span className="truncate max-w-[210px]">
-                        Add "{filter.trim()}" as new customer
+                        {filter.trim()
+                          ? `Add "${filter.trim()}" as new customer`
+                          : 'Add new customer'}
                       </span>
                     </button>
                   )}
@@ -517,7 +536,7 @@ export function CustomerCombobox({
                       key={c.id}
                       type="button"
                       onClick={() => {
-                        onSelect(c.id);
+                        onSelect(c);
                         setOpen(false);
                       }}
                       className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
@@ -541,6 +560,11 @@ export function CustomerCombobox({
                     </button>
                   );
                 })
+              )}
+              {onSearchChange && filtered.length >= 10 && (
+                <div className="px-2 py-1.5 text-center text-[10px] text-slate-400">
+                  Showing top 10 — type name or phone to narrow
+                </div>
               )}
             </div>
             {onCreateNew && filtered.length > 0 && (
