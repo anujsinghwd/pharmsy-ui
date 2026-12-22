@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  Camera,
   CheckCircle2,
   Copy,
   FileScan,
@@ -14,6 +15,7 @@ import {
 import { ApiError, apiFetch } from '../../lib/api';
 import { formatINR, formatShortDate } from '../../lib/format';
 import { AppLoader } from '../common/AppLoader';
+import { CameraCaptureModal } from './CameraCaptureModal';
 import type {
   PurchaseFormInitialDraft,
   PurchaseScanBatchResponse,
@@ -188,8 +190,11 @@ export function PurchaseScanModal({
 }: PurchaseScanModalProps) {
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const mobileCameraInputRef = useRef<HTMLInputElement | null>(null);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<PurchaseScanBatchResponse | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
@@ -257,12 +262,44 @@ export function PurchaseScanModal({
     });
   }, [scanResult, savedSet, statusFilter]);
 
-  function handleFilePicked(file: File | null) {
+  useEffect(() => {
+    if (!selectedFile || !selectedFile.type.startsWith('image/')) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setPreviewUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [selectedFile]);
+
+  function isMobileDevice(): boolean {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia('(pointer: coarse)').matches ||
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+    );
+  }
+
+  function handleOpenCamera() {
+    setFileError(null);
+    setActionFeedback(null);
+    // On phones/tablets, use the native rear camera input for highest resolution & autofocus;
+    // on desktop, open the live webcam capture modal.
+    if (isMobileDevice()) {
+      mobileCameraInputRef.current?.click();
+      return;
+    }
+    setIsCameraOpen(true);
+  }
+
+  function handleFilePicked(file: File | null, autoScan = false) {
     setFileError(null);
     setActionFeedback(null);
     if (!file) return;
     const guessedMime =
-      file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : '');
+      file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
     if (!ALLOWED_TYPES.has(guessedMime)) {
       setFileError('Please select a PDF, JPG, PNG, WEBP, BMP, or TIFF file.');
       return;
@@ -272,6 +309,9 @@ export function PurchaseScanModal({
       return;
     }
     setSelectedFile(file);
+    if (autoScan && health?.reachable !== false) {
+      scanMutation.mutate(file);
+    }
   }
 
   async function invalidateAfterSave() {
@@ -417,24 +457,46 @@ export function PurchaseScanModal({
               type="file"
               accept="application/pdf,image/*"
               className="hidden"
-              onChange={(e) => handleFilePicked(e.target.files?.[0] ?? null)}
+              onChange={(e) => {
+                handleFilePicked(e.target.files?.[0] ?? null);
+                e.currentTarget.value = '';
+              }}
+            />
+            <input
+              ref={mobileCameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                handleFilePicked(e.target.files?.[0] ?? null, true);
+                e.currentTarget.value = '';
+              }}
             />
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 border border-teal-100">
-                  <FileScan className="h-5 w-5" />
-                </div>
+                {previewUrl ? (
+                  <img
+                    src={previewUrl}
+                    alt="Selected bill preview"
+                    className="h-12 w-12 shrink-0 rounded-lg border border-slate-200 object-cover bg-slate-100"
+                  />
+                ) : (
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 border border-teal-100">
+                    <FileScan className="h-5 w-5" />
+                  </div>
+                )}
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-slate-900 truncate">
                     {selectedFile
                       ? selectedFile.name
-                      : 'Choose a supplier bill PDF or photo (max 25 MB)'}
+                      : 'Upload a bill PDF/photo or capture directly from camera'}
                   </div>
                   <div className="mt-0.5 text-[11px] text-slate-500">
                     {selectedFile
                       ? `${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB · Ready to scan`
-                      : 'Supports multi-bill PDFs, digital PDFs, JPG, PNG, and phone camera photos.'}
+                      : 'Supports multi-bill PDFs, digital PDFs, JPG, PNG, and live camera capture (max 25 MB).'}
                   </div>
                 </div>
               </div>
@@ -443,11 +505,20 @@ export function PurchaseScanModal({
                 <button
                   type="button"
                   disabled={scanMutation.isPending}
+                  onClick={handleOpenCamera}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-teal-700 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-50"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  Take Photo
+                </button>
+                <button
+                  type="button"
+                  disabled={scanMutation.isPending}
                   onClick={() => fileInputRef.current?.click()}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
                   <Upload className="h-3.5 w-3.5" />
-                  {selectedFile ? 'Change File' : 'Select File'}
+                  {selectedFile ? 'Change File' : 'Upload File'}
                 </button>
                 <button
                   type="button"
@@ -817,6 +888,17 @@ export function PurchaseScanModal({
           </div>
         </div>
       </div>
+
+      {isCameraOpen && (
+        <CameraCaptureModal
+          onClose={() => setIsCameraOpen(false)}
+          onCaptureAndScan={(file) => {
+            setIsCameraOpen(false);
+            handleFilePicked(file, true);
+          }}
+          onFallbackToFilePicker={() => fileInputRef.current?.click()}
+        />
+      )}
     </div>
   );
 }
