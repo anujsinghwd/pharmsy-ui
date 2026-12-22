@@ -320,6 +320,169 @@ export interface PurchaseSummaryResponse extends PaginatedResponse<PurchaseSumma
   };
 }
 
+export interface PurchaseScanHealthResponse {
+  reachable: boolean;
+  url: string;
+  engine?: string;
+  ocrInitialized?: boolean;
+  maxFileSizeMb?: number;
+  maxPages?: number;
+  error?: string;
+}
+
+export interface ScannedSupplierMatch {
+  id: string;
+  name: string;
+  gstin: string | null;
+  phone: string;
+  score: number;
+  matchedBy: 'GSTIN' | 'EXACT_NAME' | 'FUZZY_NAME';
+}
+
+export interface ScannedMedicineMatch {
+  id: string;
+  code: string;
+  name: string;
+  baseUnit: string;
+  sellingUnit: string;
+  conversionFactor: number;
+  gstRate: number;
+  mrp: number;
+  defaultPurchasePrice: number;
+  defaultSellingPrice: number;
+  score: number;
+  matchedBy: 'EXACT' | 'NORMALIZED' | 'FUZZY';
+}
+
+export interface ScannedPurchaseLineItem {
+  srNo: number | null;
+  itemName: string;
+  pack: string | null;
+  batchNumber: string | null;
+  expiryRaw: string | null;
+  expiryDate: string | null;
+  hsn: string | null;
+  qty: number | null;
+  freeRaw: string | null;
+  freeQty: number;
+  schemeBase: number | null;
+  schemeFree: number | null;
+  mrp: number | null;
+  rate: number | null;
+  effectiveRate: number | null;
+  discountPct: number | null;
+  gstPct: number | null;
+  lineAmount: number | null;
+  expectedAmount: number | null;
+  mathValid: boolean | null;
+  confidence: number;
+  warnings: string[];
+  sourcePage: number | null;
+  matchedMedicine: ScannedMedicineMatch | null;
+  medicineCandidates: ScannedMedicineMatch[];
+  suggestedPurchaseItem: {
+    medicineId: string | null;
+    batchNumber: string;
+    expiryDate: string | null;
+    qty: number;
+    freeQty: number;
+    isBaseUnit: boolean;
+    purchasePrice: number;
+    mrp: number;
+    sellingPrice: number;
+    discountPct: number;
+    gstRate: number;
+  };
+}
+
+export interface ScannedPurchaseBillDraft {
+  billKey: string;
+  pages: number[];
+  printedPageNumbers: number[];
+  isDuplicateInUpload: boolean;
+  duplicateOfBillKey: string | null;
+  duplicateInDb: boolean;
+  invoiceNumber: string | null;
+  invoiceDate: string | null;
+  invoiceDateIso: string | null;
+  invoiceTime: string | null;
+  invoiceType: 'CREDIT' | 'CASH' | 'UNKNOWN';
+  supplier: {
+    name: string | null;
+    gstin: string | null;
+    phone: string | null;
+    dlNumbers: string[];
+  };
+  buyer: {
+    name: string | null;
+    gstin: string | null;
+    phone: string | null;
+  };
+  matchedSupplier: ScannedSupplierMatch | null;
+  supplierCandidates: ScannedSupplierMatch[];
+  items: ScannedPurchaseLineItem[];
+  totals: {
+    subtotal: number | null;
+    discountAmount: number | null;
+    taxableAmount: number | null;
+    cgstAmount: number | null;
+    sgstAmount: number | null;
+    igstAmount: number | null;
+    totalTax: number | null;
+    roundOff: number | null;
+    netAmount: number | null;
+    totalQty: number | null;
+    totalProducts: number | null;
+    mathValid: boolean | null;
+  };
+  avgConfidence: number;
+  warnings: string[];
+  status: 'READY' | 'NEEDS_REVIEW' | 'DUPLICATE';
+}
+
+export interface PurchaseScanBatchResponse {
+  fileName: string;
+  totalPages: number;
+  uniqueBillsCount: number;
+  duplicatePagesCount: number;
+  processingMs: number;
+  pages: Array<{
+    pageNumber: number;
+    sourceMode: 'DIGITAL_PDF' | 'OCR';
+    rotationApplied: number;
+    invoiceNumber: string | null;
+    printedPageNo: number | null;
+    lineCount: number;
+    avgConfidence: number;
+    durationMs: number;
+    billKey: string;
+    warnings: string[];
+  }>;
+  bills: ScannedPurchaseBillDraft[];
+}
+
+export interface PurchaseFormInitialDraft {
+  supplierId?: string;
+  supplierInvoiceNumber?: string;
+  invoiceDate?: string;
+  notes?: string;
+  sourceLabel?: string;
+  scanHints?: string[];
+  items: Array<{
+    medicineId: string;
+    batchNumber: string;
+    expiryDate: string;
+    qty: string;
+    freeQty: string;
+    isBaseUnit: boolean;
+    purchasePrice: string;
+    mrp: string;
+    sellingPrice: string;
+    discountPct: string;
+    gstRate: string;
+  }>;
+}
+
 export interface Supplier {
   id: string;
   name: string;

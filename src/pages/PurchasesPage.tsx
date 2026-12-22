@@ -7,6 +7,7 @@ import {
   PackagePlus,
   Plus,
   RotateCcw,
+  ScanLine,
   Search,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -15,6 +16,7 @@ import { formatINR, formatShortDate } from '../lib/format';
 import { PurchaseFormModal } from '../components/purchases/PurchaseFormModal';
 import { PurchaseDetailDrawer } from '../components/purchases/PurchaseDetailDrawer';
 import { PurchaseReturnModal } from '../components/purchases/PurchaseReturnModal';
+import { PurchaseScanModal } from '../components/purchases/PurchaseScanModal';
 import { PaginationControls } from '../components/common/PaginationControls';
 import { AppLoader } from '../components/common/AppLoader';
 import {
@@ -23,6 +25,7 @@ import {
 } from '../hooks/usePagination';
 import type {
   PaginatedResponse,
+  PurchaseFormInitialDraft,
   PurchaseInvoice,
   PurchaseReturnRecord,
   PurchaseSummaryResponse,
@@ -43,6 +46,12 @@ export function PurchasesPage() {
   const [returnsQuery, setReturnsQuery] = useState('');
   const [supplierFilter, setSupplierFilter] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isScanOpen, setIsScanOpen] = useState(false);
+  const [savedScanBillKeys, setSavedScanBillKeys] = useState<string[]>([]);
+  const [activeScanDraft, setActiveScanDraft] = useState<{
+    billKey: string;
+    draft: PurchaseFormInitialDraft;
+  } | null>(null);
   const [editingPurchase, setEditingPurchase] = useState<PurchaseInvoice | null>(null);
   const [viewingPurchaseId, setViewingPurchaseId] = useState<string | null>(null);
   const [returningPurchase, setReturningPurchase] = useState<
@@ -196,17 +205,30 @@ export function PurchasesPage() {
             </select>
 
             {canEdit && (
-              <button
-                type="button"
-                onClick={() => {
-                  setNotice(null);
-                  setIsCreateOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                New Purchase Invoice
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotice(null);
+                    setIsScanOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-teal-700 bg-white px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-50"
+                >
+                  <ScanLine className="h-3.5 w-3.5" />
+                  Scan Bill
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotice(null);
+                    setIsCreateOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  New Purchase Invoice
+                </button>
+              </div>
             )}
           </div>
 
@@ -639,14 +661,47 @@ export function PurchasesPage() {
         </>
       )}
 
-      {(isCreateOpen || editingPurchase) && (
+      {isScanOpen && (
+        <PurchaseScanModal
+          hidden={Boolean(activeScanDraft)}
+          savedBillKeys={savedScanBillKeys}
+          onClose={() => {
+            setIsScanOpen(false);
+            setActiveScanDraft(null);
+            setSavedScanBillKeys([]);
+          }}
+          onReviewBill={(billKey, draft) => {
+            setActiveScanDraft({ billKey, draft });
+          }}
+          onBillSaved={(billKey, msg) => {
+            setSavedScanBillKeys((prev) =>
+              prev.includes(billKey) ? prev : [...prev, billKey],
+            );
+            setNotice(msg);
+          }}
+        />
+      )}
+
+      {(isCreateOpen || editingPurchase || activeScanDraft) && (
         <PurchaseFormModal
           purchase={editingPurchase}
+          initialDraft={activeScanDraft?.draft ?? null}
           onClose={() => {
             setIsCreateOpen(false);
             setEditingPurchase(null);
+            setActiveScanDraft(null);
           }}
-          onSaved={(msg) => setNotice(msg)}
+          onSaved={(msg) => {
+            if (activeScanDraft) {
+              setSavedScanBillKeys((prev) =>
+                prev.includes(activeScanDraft.billKey)
+                  ? prev
+                  : [...prev, activeScanDraft.billKey],
+              );
+              setActiveScanDraft(null);
+            }
+            setNotice(msg);
+          }}
         />
       )}
 

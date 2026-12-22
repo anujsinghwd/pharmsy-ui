@@ -8,10 +8,17 @@ import {
   type SearchableOption,
 } from '../common/SearchableCombobox';
 import { MedicineFormModal } from '../medicines/MedicineFormModal';
-import type { Medicine, PurchaseInvoice, SupplierOption } from '../../types/pharmacy';
+import type {
+  Medicine,
+  PurchaseFormInitialDraft,
+  PurchaseInvoice,
+  SupplierOption,
+} from '../../types/pharmacy';
 
 interface PurchaseFormModalProps {
   purchase?: PurchaseInvoice | null;
+  initialDraft?: PurchaseFormInitialDraft | null;
+  zIndexClassName?: string;
   onClose: () => void;
   onSaved: (message: string) => void;
 }
@@ -53,6 +60,8 @@ function toDateInput(iso?: string): string {
 
 export function PurchaseFormModal({
   purchase,
+  initialDraft,
+  zIndexClassName = 'z-50',
   onClose,
   onSaved,
 }: PurchaseFormModalProps) {
@@ -69,12 +78,16 @@ export function PurchaseFormModal({
     queryFn: () => apiFetch<Medicine[]>('/medicines'),
   });
 
-  const [supplierId, setSupplierId] = useState(purchase?.supplierId ?? '');
-  const [supplierInvoiceNumber, setSupplierInvoiceNumber] = useState(
-    purchase?.supplierInvoiceNumber ?? '',
+  const [supplierId, setSupplierId] = useState(
+    purchase?.supplierId ?? initialDraft?.supplierId ?? '',
   );
-  const [invoiceDate, setInvoiceDate] = useState(toDateInput(purchase?.invoiceDate));
-  const [notes, setNotes] = useState(purchase?.notes ?? '');
+  const [supplierInvoiceNumber, setSupplierInvoiceNumber] = useState(
+    purchase?.supplierInvoiceNumber ?? initialDraft?.supplierInvoiceNumber ?? '',
+  );
+  const [invoiceDate, setInvoiceDate] = useState(
+    toDateInput(purchase?.invoiceDate ?? initialDraft?.invoiceDate),
+  );
+  const [notes, setNotes] = useState(purchase?.notes ?? initialDraft?.notes ?? '');
   const [reason, setReason] = useState('');
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -86,20 +99,25 @@ export function PurchaseFormModal({
   } | null>(null);
 
   const [lines, setLines] = useState<LineDraft[]>(() => {
-    if (!purchase) return [emptyLine()];
-    return purchase.items.map((item) => ({
-      medicineId: item.medicineId,
-      batchNumber: item.batch.batchNumber,
-      expiryDate: toDateInput(item.batch.expiryDate),
-      qty: String(item.qtyBaseUnits),
-      freeQty: String(item.freeQtyBaseUnits),
-      isBaseUnit: true,
-      purchasePrice: String(Number(item.purchasePrice)),
-      mrp: String(Number(item.mrp)),
-      sellingPrice: String(Number(item.batch.sellingPrice)),
-      discountPct: String(Number(item.discountPct)),
-      gstRate: String(Number(item.gstRate)),
-    }));
+    if (purchase) {
+      return purchase.items.map((item) => ({
+        medicineId: item.medicineId,
+        batchNumber: item.batch.batchNumber,
+        expiryDate: toDateInput(item.batch.expiryDate),
+        qty: String(item.qtyBaseUnits),
+        freeQty: String(item.freeQtyBaseUnits),
+        isBaseUnit: true,
+        purchasePrice: String(Number(item.purchasePrice)),
+        mrp: String(Number(item.mrp)),
+        sellingPrice: String(Number(item.batch.sellingPrice)),
+        discountPct: String(Number(item.discountPct)),
+        gstRate: String(Number(item.gstRate)),
+      }));
+    }
+    if (initialDraft && initialDraft.items.length > 0) {
+      return initialDraft.items;
+    }
+    return [emptyLine()];
   });
 
   const allMedicines = useMemo(() => {
@@ -321,14 +339,16 @@ export function PurchaseFormModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/45 lg:backdrop-blur-[4px] p-0 sm:items-center sm:p-4">
+    <div className={`fixed inset-0 ${zIndexClassName} flex items-stretch justify-center bg-slate-900/45 lg:backdrop-blur-[4px] p-0 sm:items-center sm:p-4`}>
       <div className="flex h-full w-full flex-col overflow-hidden bg-white sm:h-auto sm:max-h-[92dvh] sm:max-w-5xl sm:rounded-2xl sm:border sm:border-slate-200 sm:shadow-xl">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 sm:py-4">
           <div className="min-w-0">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate">
               {isEdit
                 ? `Edit Purchase Invoice — ${purchase?.supplierInvoiceNumber}`
-                : 'New Purchase Invoice'}
+                : initialDraft?.sourceLabel
+                  ? `Review Scanned Bill — ${initialDraft.sourceLabel}`
+                  : 'New Purchase Invoice'}
             </h2>
             <p className="hidden sm:block mt-0.5 text-xs text-slate-500">
               Select supplier, enter invoice details, add medicine batches, review totals, and update stock &amp; payable.
@@ -346,6 +366,19 @@ export function PurchaseFormModal({
 
         <form onSubmit={handleSubmit} className="flex flex-1 min-h-0 flex-col overflow-hidden">
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-white px-4 py-4 sm:px-6 sm:py-5 space-y-6">
+          {initialDraft?.scanHints && initialDraft.scanHints.length > 0 && (
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2.5 text-xs text-amber-900">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
+              <div className="space-y-0.5 min-w-0">
+                <div className="font-semibold">Pre-filled from OCR scan — please verify before saving</div>
+                <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-amber-800">
+                  {initialDraft.scanHints.map((hint, idx) => (
+                    <li key={idx}>{hint}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-slate-700">Supplier *</label>
